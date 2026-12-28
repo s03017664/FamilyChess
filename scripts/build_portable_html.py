@@ -13,7 +13,7 @@ import mimetypes
 import re
 from pathlib import Path
 
-VERSION = "4.1.0"
+VERSION = "5.0.0"
 ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "web"
 DIST_DIR = ROOT / "dist"
@@ -69,6 +69,11 @@ ASSET_MAP = {
     "cover_sudoku": "assets/cover_sudoku.webp",
     "cover_game2048": "assets/cover_game2048.webp",
     "cover_klotski": "assets/cover_klotski.webp",
+    "board_hkmonopoly": "assets/board_hkmonopoly.webp",
+    "cover_hkmonopoly": "assets/cover_hkmonopoly.webp",
+    "cover_nonogram": "assets/cover_nonogram.webp",
+    "cover_pegsolitaire": "assets/cover_pegsolitaire.webp",
+    "cover_memorymatch": "assets/cover_memorymatch.webp",
 }
 
 

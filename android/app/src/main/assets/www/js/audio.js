@@ -29,7 +29,11 @@
     mastermind: 'adventure',
     uno: 'family',
     quickdraw: 'family',
-    minesweeper: 'adventure'
+    minesweeper: 'adventure',
+    hkmonopoly: 'family',
+    nonogram: 'guofeng',
+    pegsolitaire: 'guofeng',
+    memorymatch: 'family'
   };
 
   const N = {

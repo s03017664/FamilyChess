@@ -1241,3 +1241,132 @@ body[data-theme="dark-eye"] .seat-toggle.is-ai { color: #c4b5fd; }
   .lobby-tab { font-size: 11.5px; padding: 7px 2px; }
   .solo-sub-btn.num-btn { min-width: 28px; padding: 5px 6px; font-size: 12.5px; }
 }
+
+/* ==================== v5.0.0 TABLETOP 180°, EYE-CARE LOCK, FAMILY QUEST & 4 BOARD FRAMES ==================== */
+.actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 3px;
+}
+.actions .btn { flex: 1 1 0%; }
+.btn-tabletop {
+  background: rgba(14, 116, 144, 0.72);
+  border-color: rgba(125, 211, 252, 0.55);
+  color: #e0f2fe;
+}
+.btn-tabletop.btn-tabletop-on {
+  background: linear-gradient(135deg, #059669, #0284c7);
+  border-color: #fde047;
+  color: #ffffff;
+  box-shadow: 0 0 10px rgba(14, 165, 233, 0.55);
+}
+
+.p2-tabletop-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 3px;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.4);
+}
+.p2-tt-turn {
+  font-size: 11px;
+  font-weight: 900;
+  color: var(--card-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.p2-tt-btns { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+
+/* Eye-Care Settings & Modal */
+.eyecare-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 6px;
+}
+@media (min-width: 480px) {
+  .eyecare-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+.eyecare-bar-track {
+  width: 100%; height: 10px; border-radius: 999px;
+  background: rgba(148, 163, 184, 0.25); overflow: hidden;
+}
+.eyecare-bar-fill {
+  height: 100%; width: 0%;
+  background: linear-gradient(90deg, #10b981, #38bdf8);
+  transition: width 0.8s ease;
+}
+
+/* Weekly Family Quest & Wardrobe */
+.quest-pill-badge {
+  display: inline-block;
+  padding: 1px 6px; border-radius: 999px;
+  background: rgba(0, 0, 0, 0.28); color: #fef08a;
+  font-size: 10.5px; font-weight: 900; margin-left: 2px;
+}
+.quest-star-pill {
+  padding: 3px 10px; border-radius: 999px;
+  background: linear-gradient(135deg, #d97706, #b45309);
+  color: #fef08a; font-size: 12px; font-weight: 900;
+}
+.quest-list { display: flex; flex-direction: column; gap: 8px; }
+.quest-card {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: 13px;
+  background: var(--modal-card); border: 1.5px solid var(--modal-border);
+}
+.quest-card.done { border-color: #10b981; background: rgba(16, 185, 129, 0.12); }
+.quest-icon { font-size: 24px; flex-shrink: 0; }
+.quest-info { flex: 1; min-width: 0; }
+.quest-name { font-size: 13px; font-weight: 900; color: var(--modal-text); display: flex; align-items: center; gap: 6px; }
+.quest-stars { font-size: 11px; color: #d97706; font-weight: 900; }
+.quest-desc { font-size: 11.5px; color: var(--modal-sub); margin-top: 2px; }
+.quest-prog {
+  font-size: 12px; font-weight: 900; padding: 4px 9px; border-radius: 999px;
+  background: rgba(148, 163, 184, 0.2); color: var(--modal-text); flex-shrink: 0;
+}
+.quest-prog.done { background: #10b981; color: #ffffff; }
+
+.wardrobe-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 6px;
+}
+@media (min-width: 520px) { .wardrobe-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.wardrobe-item {
+  border: 1.5px solid var(--modal-border); background: var(--modal-card); color: var(--modal-text);
+  border-radius: 12px; padding: 8px 6px; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  font-family: inherit; transition: transform 0.12s ease, border-color 0.16s ease;
+}
+.wardrobe-item:active { transform: scale(0.96); }
+.wardrobe-item.equipped { border-color: #f59e0b; box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35); }
+.wardrobe-swatch { width: 100%; height: 22px; border-radius: 7px; border: 1.5px solid rgba(255,255,255,0.4); }
+.wardrobe-icon { font-size: 22px; line-height: 1.1; }
+.wardrobe-name { font-size: 12px; font-weight: 900; text-align: center; }
+.wardrobe-status { font-size: 10.5px; font-weight: 800; color: var(--modal-sub); }
+.wardrobe-item.equipped .wardrobe-status { color: #059669; }
+
+/* 4 Unlockable Exclusive Board Frames */
+body[data-boardframe="frame_royal_gold"] #boardWrapper {
+  background: linear-gradient(145deg, #fef08a 0%, #d97706 48%, #78350f 100%) !important;
+  border: 2.5px solid #fef08a !important;
+  box-shadow: 0 10px 30px rgba(217, 119, 6, 0.55), inset 0 1px 0 rgba(255,255,255,0.6) !important;
+}
+body[data-boardframe="frame_sakura_wood"] #boardWrapper {
+  background: linear-gradient(145deg, #fbcfe8 0%, #ec4899 52%, #831843 100%) !important;
+  border: 2.5px solid #fbcfe8 !important;
+  box-shadow: 0 10px 30px rgba(236, 72, 153, 0.45) !important;
+}
+body[data-boardframe="frame_starry_neon"] #boardWrapper {
+  background: linear-gradient(145deg, #38bdf8 0%, #4f46e5 52%, #0f172a 100%) !important;
+  border: 2.5px solid #7dd3fc !important;
+  box-shadow: 0 0 26px rgba(56, 189, 248, 0.55) !important;
+}
+body[data-boardframe="frame_jade_bamboo"] #boardWrapper {
+  background: linear-gradient(145deg, #6ee7b7 0%, #059669 50%, #064e3b 100%) !important;
+  border: 2.5px solid #a7f3d0 !important;
+  box-shadow: 0 10px 28px rgba(16, 185, 129, 0.48) !important;
+}

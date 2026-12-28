@@ -46,7 +46,10 @@
       if (gk === 'sudoku') FCS.unlockBadge('solo_sudoku_ace');
       if (gk === 'game2048') FCS.unlockBadge('solo_2048_ace');
       if (gk === 'klotski') FCS.unlockBadge('solo_klotski_ace');
+      if (gk === 'nonogram') FCS.unlockBadge('nono_artist');
+      if (gk === 'pegsolitaire') FCS.unlockBadge('peg_grandmaster');
     }
+    if (FCS.quest) FCS.quest.notifyEvent('solo_win', { game: gk });
     if (FCS.audio) FCS.audio.playSfx('win');
     if (FCS.fx && FCS.fx.spawnConfetti) FCS.fx.spawnConfetti(60);
   }
@@ -60,6 +63,8 @@
     else if (gk === 'sudoku') st = S.createSudokuState(variant || '9x9_easy', seed);
     else if (gk === 'game2048') st = S.create2048State(variant || '4x4', seed);
     else if (gk === 'klotski') st = S.createKlotskiState(variant || 'klotski_1', seed);
+    else if (gk === 'nonogram') st = FCS.v5.createNonogramState(variant || '5x5_0', seed);
+    else if (gk === 'pegsolitaire') st = FCS.v5.createPegSolitaireState(variant || 'english', seed);
     else return null;
     st.isDaily = Boolean(isDaily);
     if (isDaily) st.dailyDateKey = S.getDailyChallengeInfo().dateKey;
@@ -104,6 +109,30 @@
     longPressFired = false;
     ptrDown = { x, y, startPanX: st.panX || 0, startPanY: st.panY || 0, dragged: false, pieceId: null };
 
+    if (gk === 'nonogram') {
+      const hz = FCS.renderV5 && FCS.renderV5.getHitZones().nonogram;
+      if (hz && !st.won) {
+        const c = Math.floor((x - hz.ox) / hz.cell);
+        const r = Math.floor((y - hz.oy) / hz.cell);
+        if (c >= 0 && c < hz.size && r >= 0 && r < hz.size) {
+          const curVal = st.grid[r][c];
+          const paintTarget = st.tool === 'fill' ? (curVal === 1 ? 0 : 1) : (curVal === 2 ? 0 : 2);
+          ptrDown.nonoPaintVal = paintTarget;
+          ptrDown.nonoLastKey = `${r},${c}`;
+          const res = FCS.v5.nonoApplyCell(st, c, r, st.tool);
+          if (res.changed) {
+            if (FCS.audio) FCS.audio.playSfx(res.wrong ? 'check' : 'stone');
+            if (res.won) {
+              recordSoloWin('nonogram', st);
+              if (FCS.audio) FCS.audio.speakCantonese(`好叻呀！畫出${st.puzzleName.replace(/^[^\u4e00-\u9fff]+/, '')}啦！`, true);
+            }
+            if (onUpdate) onUpdate();
+          }
+        }
+      }
+      return;
+    }
+
     if (gk === 'solomine') {
       const hz = FCS.renderSolo.getHitZones().solomine;
       if (hz) {
@@ -136,6 +165,30 @@
       ptrDown.dragged = true;
       clearLongPress();
     }
+    if (gk === 'nonogram' && ptrDown && !st.won) {
+      const hz = FCS.renderV5 && FCS.renderV5.getHitZones().nonogram;
+      if (hz) {
+        const c = Math.floor((x - hz.ox) / hz.cell);
+        const r = Math.floor((y - hz.oy) / hz.cell);
+        const key = `${r},${c}`;
+        if (c >= 0 && c < hz.size && r >= 0 && r < hz.size && ptrDown.nonoLastKey !== key) {
+          ptrDown.nonoLastKey = key;
+          const targetVal = ptrDown.nonoPaintVal;
+          if (st.grid[r][c] !== targetVal) {
+            const res = FCS.v5.nonoApplyCell(st, c, r, targetVal === 0 ? (st.grid[r][c] === 1 ? 'fill' : 'cross') : (targetVal === 1 ? 'fill' : 'cross'));
+            if (res.changed) {
+              if (FCS.audio) FCS.audio.playSfx(res.wrong ? 'check' : 'stone');
+              if (res.won) {
+                recordSoloWin('nonogram', st);
+                if (FCS.audio) FCS.audio.speakCantonese(`好叻呀！解開數織啦！`, true);
+              }
+            }
+          }
+        }
+      }
+      return;
+    }
+
     if (gk === 'solomine' && ptrDown.dragged) {
       const hz = FCS.renderSolo.getHitZones().solomine;
       if (hz && hz.canPan) {
@@ -156,6 +209,47 @@
 
     if (longPressFired) return;
     FCS.hintMove = null;
+
+    if (gk === 'nonogram') {
+      if (onUpdate) onUpdate();
+      return;
+    }
+
+    if (gk === 'pegsolitaire') {
+      const hz = FCS.renderV5 && FCS.renderV5.getHitZones().peg;
+      if (!hz || st.gameOver) return;
+      const c = Math.round((x - hz.cx) / hz.step + 3);
+      const r = Math.round((y - hz.cy) / hz.step + 3);
+      if (!FCS.v5.pegIsValidHole(r, c)) return;
+      const mv = (st.validMoves || []).find(m => m.toR === r && m.toC === c);
+      if (mv) {
+        const res = FCS.v5.pegApplyMove(st, mv);
+        if (FCS.audio) FCS.audio.playSfx('capture');
+        const tx = hz.cx + (mv.toC - 3) * hz.step, ty = hz.cy + (mv.toR - 3) * hz.step;
+        if (FCS.fx && FCS.fx.spawnDust) FCS.fx.spawnDust(tx, ty, hz.step, '#6ee7b7', 10);
+        if (res.ended) {
+          if (res.won) recordSoloWin('pegsolitaire', st);
+          else if (FCS.quest) FCS.quest.notifyEvent('game_complete', { game: 'pegsolitaire' });
+          if (FCS.showToast) FCS.showToast(`💎 ${res.title}`);
+        }
+        if (onUpdate) onUpdate();
+        return;
+      }
+      if (st.board[r][c] === 1) {
+        if (st.selected && st.selected.r === r && st.selected.c === c) {
+          st.selected = null; st.validMoves = [];
+        } else {
+          st.selected = { r, c };
+          st.validMoves = FCS.v5.pegGetMovesFor(st.board, r, c);
+          if (FCS.audio) FCS.audio.playSfx('select');
+        }
+        if (onUpdate) onUpdate();
+      } else {
+        st.selected = null; st.validMoves = [];
+        if (onUpdate) onUpdate();
+      }
+      return;
+    }
 
     if (gk === 'solomine') {
       if (wasDragged) return;
@@ -320,6 +414,8 @@
     else if (gk === 'sudoku') ok = S.sdUndo(st);
     else if (gk === 'game2048') ok = S.g2048Undo(st);
     else if (gk === 'klotski') ok = S.klUndo(st);
+    else if (gk === 'nonogram') ok = FCS.v5.nonoUndo(st);
+    else if (gk === 'pegsolitaire') ok = FCS.v5.pegUndo(st);
     return ok;
   }
 
@@ -329,6 +425,8 @@
     if (gk === 'sudoku') return S.sdHint(st);
     if (gk === 'game2048') return S.g2048Hint(st);
     if (gk === 'klotski') return S.klHint(st);
+    if (gk === 'nonogram') return FCS.v5.nonoHint(st);
+    if (gk === 'pegsolitaire') return FCS.v5.pegHint(st);
     return null;
   }
 
@@ -424,6 +522,32 @@
       });
       sel.addEventListener('change', () => onVariantChange(sel.value));
       row.appendChild(sel);
+      container.appendChild(row);
+    } else if (gk === 'nonogram') {
+      const row = document.createElement('div'); row.className = 'solo-sub-row';
+      row.appendChild(mkBtn(st.tool === 'fill' ? '⬛ 填色模式' : '❌ 標叉模式', st.tool === 'cross', () => {
+        st.tool = st.tool === 'fill' ? 'cross' : 'fill';
+        if (FCS.audio) FCS.audio.playSfx('select');
+        onUpdate();
+      }, 'accent'));
+      row.appendChild(mkBtn('親子 5×5', st.size === 5, () => onVariantChange('5x5_0')));
+      row.appendChild(mkBtn('經典 10×10', st.size === 10, () => onVariantChange('10x10_0')));
+      const pool = st.size === 10 ? FCS.v5.NONO_PUZZLES_10 : FCS.v5.NONO_PUZZLES_5;
+      const sel = document.createElement('select'); sel.className = 'solo-sub-select';
+      pool.forEach((p, idx) => {
+        const opt = document.createElement('option');
+        opt.value = `${st.size}x${st.size}_${idx}`;
+        opt.textContent = `第 ${idx + 1} 題 (${st.won && st.puzzleIdx === idx ? p.name : '神秘圖案'})`;
+        if (st.puzzleIdx === idx) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      sel.addEventListener('change', () => onVariantChange(sel.value));
+      row.appendChild(sel);
+      container.appendChild(row);
+    } else if (gk === 'pegsolitaire') {
+      const row = document.createElement('div'); row.className = 'solo-sub-row';
+      row.appendChild(mkBtn('💎 經典正中空位', st.variant === 'english', () => onVariantChange('english')));
+      row.appendChild(mkBtn('🎲 隨機空位挑戰', st.variant === 'random', () => onVariantChange('random')));
       container.appendChild(row);
     }
   }

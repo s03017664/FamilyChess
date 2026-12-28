@@ -1,4 +1,4 @@
-const CACHE = 'family-chess-v4.1.0';
+const CACHE = 'family-chess-v5.0.0';
 const ASSETS = [
   './',
   './index.html',
@@ -16,12 +16,15 @@ const ASSETS = [
   './js/games-party2.js',
   './js/games-hidden.js',
   './js/games-solo.js',
+  './js/games-v5.js',
   './js/render-classic.js',
   './js/render-board.js',
   './js/render-party.js',
   './js/render-party2.js',
   './js/render-hidden.js',
   './js/render-solo.js',
+  './js/render-v5.js',
+  './js/v5-features.js',
   './js/solo-controller.js',
   './js/p2p-controller.js',
   './js/app.js',
@@ -74,6 +77,11 @@ const ASSETS = [
   './assets/cover_sudoku.webp',
   './assets/cover_game2048.webp',
   './assets/cover_klotski.webp',
+  './assets/board_hkmonopoly.webp',
+  './assets/cover_hkmonopoly.webp',
+  './assets/cover_nonogram.webp',
+  './assets/cover_pegsolitaire.webp',
+  './assets/cover_memorymatch.webp',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png'

@@ -44,6 +44,7 @@
   let dropAnim = null;
   let slAnim = null;
   let ludoDiceAnim = null;
+  let hkmDiceAnim = null;
   let pendingPromo = null;
 
   function animOn() { return getPrefs().animationsEnabled !== false; }
@@ -134,12 +135,8 @@
 
   function shouldRotateP2(gk = FCS.currentGame) {
     const st = FCS.games[gk];
-    if (P2P.isP2PActiveFor(gk) || (st && st.isP2P) || P2P.isHiddenGame(gk) || gk === 'minesweeper') return false;
-    if (MULTIPLAYER_GAMES.includes(gk)) {
-      if (st && st.playerCount >= 3) return false;
-      return !gameHasAnyAI(st, gk);
-    }
-    return getGameMode(gk).mode === '2p';
+    if (FCS.tabletop) return FCS.tabletop.isTabletopActive(gk, st);
+    return false;
   }
 
   function applyInitialTurnForMode(st, gk) {
@@ -160,7 +157,7 @@
   }
   function clearHint() { FCS.hintMove = null; }
   function clearAllAnims() {
-    activeAnim = null; flipAnims = []; dropAnim = null; slAnim = null; ludoDiceAnim = null; pendingPromo = null;
+    activeAnim = null; flipAnims = []; dropAnim = null; slAnim = null; ludoDiceAnim = null; hkmDiceAnim = null; pendingPromo = null;
     document.getElementById('promoModal').classList.remove('open');
   }
 
@@ -257,6 +254,9 @@
     const gk = FCS.currentGame;
     const anyAI = gameHasAnyAI(st, gk);
     recordGameResult(gk, winSlot, st, anyAI, gameMaxAILevel(st, gk));
+    if (gk === 'hkmonopoly') unlockBadge('hk_tycoon_win');
+    if (gk === 'memorymatch') unlockBadge('memory_combo_ace');
+    if (FCS.quest) FCS.quest.notifyEvent('game_complete', { game: gk, winSlot });
 
     FCS.audio.playSfx('win');
     FCS.fx.spawnConfetti(65);
@@ -960,6 +960,159 @@
     pushReplayFrame(st); startTurnTimer(st); updateUI(); scheduleAIIfNeeded();
   }
 
+  // --- 🏙️ Mini HK Monopoly (v5.0.0, 2–4P + AI + QR P2P) ---
+  function executeHkmRoll() {
+    clearHint(); const st = FCS.games.hkmonopoly;
+    if (!st || st.gameOver || st.phase !== 'roll' || hkmDiceAnim) return;
+    recordTurnElapsed(st, getTurnSlot(st, 'hkmonopoly'));
+    st.history.push(snapshotState(st));
+    const val = 1 + Math.floor(Math.random() * 6);
+    st.diceVal = val;
+    if (!animOn()) { finishHkmRoll(st, val); return; }
+    FCS.audio.playSfx('dice');
+    hkmDiceAnim = { val, startTime: performance.now(), dur: 420 };
+    updateUI();
+  }
+
+  function finishHkmRoll(st, val) {
+    const pIdx = st.turn;
+    const p = st.players[pIdx];
+    const prevPos = p.pos;
+    const nextPos = (prevPos + val) % FCS.v5.HKM_TILES.length;
+    if (prevPos + val >= FCS.v5.HKM_TILES.length) {
+      p.cash += 2000;
+      FCS.audio.playSfx('combo');
+    }
+    p.pos = nextPos;
+    const res = FCS.v5.hkmResolveLanding(st, pIdx, nextPos);
+    if (res.voice) FCS.audio.speakCantonese(res.voice);
+    else FCS.audio.playSfx('walk');
+
+    const endChk = FCS.v5.hkmCheckEnd(st);
+    if (endChk.over) {
+      const winSlot = endChk.winnerIdx < 0 ? 'draw' : `p${endChk.winnerIdx + 1}`;
+      return triggerWin(st, winSlot, endChk.reason);
+    }
+
+    if (res.needsDecision) {
+      st.phase = 'decide';
+      pushReplayFrame(st); updateUI();
+      if (isAITurn(st)) scheduleAIIfNeeded();
+      return;
+    }
+
+    FCS.v5.hkmAdvanceTurn(st);
+    const endAfter = FCS.v5.hkmCheckEnd(st);
+    if (endAfter.over) {
+      const winSlot = endAfter.winnerIdx < 0 ? 'draw' : `p${endAfter.winnerIdx + 1}`;
+      return triggerWin(st, winSlot, endAfter.reason);
+    }
+    pushReplayFrame(st); startTurnTimer(st); updateUI(); scheduleAIIfNeeded();
+  }
+
+  function executeHkmDecision(buy) {
+    clearHint(); const st = FCS.games.hkmonopoly;
+    if (!st || st.gameOver || st.phase !== 'decide') return;
+    const pIdx = st.turn, p = st.players[pIdx], t = FCS.v5.HKM_TILES[st.pendingTile];
+    const pl = PT.PARTY_PLAYERS[pIdx];
+    if (buy && t) {
+      if (st.owners[t.idx] === undefined && p.cash >= t.price) {
+        p.cash -= t.price;
+        st.owners[t.idx] = pIdx;
+        st.houses[t.idx] = 0;
+        st.lastEvent = `🏠 ${pl.name} 豪擲 HK$${t.price.toLocaleString()} 購入【${t.name}】！`;
+        FCS.audio.playSfx('capture');
+        FCS.audio.speakCantonese(`恭喜買起${t.name}！`);
+      } else if (st.owners[t.idx] === pIdx && (st.houses[t.idx] || 0) < 3 && p.cash >= t.build) {
+        p.cash -= t.build;
+        st.houses[t.idx] = (st.houses[t.idx] || 0) + 1;
+        st.lastEvent = `🏗️ ${pl.name} 喺【${t.name}】加建第 ${st.houses[t.idx]} 層立體小樓！`;
+        FCS.audio.playSfx('combo');
+        FCS.audio.speakCantonese(`${t.name}起樓成功！`);
+      }
+    } else if (t) {
+      st.lastEvent = `⏭ ${pl.name} 選擇保留現金，結束本回合`;
+      FCS.audio.playSfx('select');
+    }
+    FCS.v5.hkmAdvanceTurn(st);
+    const endChk = FCS.v5.hkmCheckEnd(st);
+    if (endChk.over) {
+      const winSlot = endChk.winnerIdx < 0 ? 'draw' : `p${endChk.winnerIdx + 1}`;
+      return triggerWin(st, winSlot, endChk.reason);
+    }
+    pushReplayFrame(st); startTurnTimer(st); updateUI(); scheduleAIIfNeeded();
+  }
+
+  // --- 🃏 Family Memory Match (v5.0.0, 1–4P + AI + QR P2P) ---
+  function executeMemoryFlip(cardIdx) {
+    clearHint(); const st = FCS.games.memorymatch;
+    if (!st || st.gameOver) return;
+    if (Date.now() < (st.lockUntil || 0)) return;
+    const card = st.cards[cardIdx];
+    if (!card || card.faceUp || card.matched) return;
+
+    card.faceUp = true;
+    card.flipTs = performance.now();
+    st.aiMemory[cardIdx] = card.pairId;
+    st.flippedIds.push(cardIdx);
+    FCS.audio.playSfx('flip');
+
+    if (st.flippedIds.length < 2) {
+      pushReplayFrame(st); updateUI();
+      if (isAITurn(st)) scheduleAIIfNeeded();
+      return;
+    }
+
+    st.moves++;
+    const [i1, i2] = st.flippedIds;
+    const c1 = st.cards[i1], c2 = st.cards[i2];
+    const pIdx = st.turn;
+    const pl = PT.PARTY_PLAYERS[pIdx];
+
+    if (c1.pairId === c2.pairId) {
+      c1.matched = true; c2.matched = true;
+      c1.matchedBy = pIdx; c2.matchedBy = pIdx;
+      st.flippedIds = [];
+      st.matchedPairs++;
+      st.combos[pIdx] = (st.combos[pIdx] || 0) + 1;
+      const pts = st.combos[pIdx] >= 2 ? (1 + st.combos[pIdx] - 1) : 1;
+      st.scores[pIdx] = (st.scores[pIdx] || 0) + pts;
+      FCS.audio.playSfx(st.combos[pIdx] >= 2 ? 'combo' : 'capture');
+      if (st.combos[pIdx] >= 2) {
+        showToast(`🔥 ${pl.name} 連續配對 Combo ×${st.combos[pIdx]}（+${pts} 分）！`);
+        FCS.audio.speakCantonese(`好嘢！連中${st.combos[pIdx]}對！`);
+      }
+      st.lastEvent = `✨ ${pl.name} 配對成功【${c1.emoji} ${c1.name}】！（+${pts} 分，再翻一對！）`;
+
+      if (st.matchedPairs >= st.totalPairs) {
+        if (st.playerCount === 1) {
+          const sec = Math.floor((Date.now() - st.startTs) / 1000);
+          return triggerWin(st, 'p1', `全部 ${st.totalPairs} 對配對完成！共 ${st.moves} 次翻牌 · 用時 ${formatDuration(sec)} · 得分 ${st.scores[0]} 分！`);
+        }
+        const mx = Math.max(...st.scores);
+        const winners = st.scores.map((s, i) => s === mx ? i : -1).filter(i => i >= 0);
+        const winSlot = winners.length > 1 ? 'draw' : `p${winners[0] + 1}`;
+        const sum = st.scores.map((s, i) => `${PT.PARTY_PLAYERS[i].initial} ${s}分`).join(' · ');
+        return triggerWin(st, winSlot, `全部 ${st.totalPairs} 對翻完！戰績：${sum}`);
+      }
+      pushReplayFrame(st); startTurnTimer(st); updateUI(); scheduleAIIfNeeded();
+    } else {
+      st.combos[pIdx] = 0;
+      st.lockUntil = Date.now() + 720;
+      st.lastEvent = `${pl.name} 翻出【${c1.name}】與【${c2.name}】，唔同喎，轉交下一位…`;
+      pushReplayFrame(st); updateUI();
+      setTimeout(() => {
+        if (FCS.games.memorymatch !== st || st.gameOver) return;
+        c1.faceUp = false; c2.faceUp = false;
+        c1.flipTs = performance.now(); c2.flipTs = performance.now();
+        st.flippedIds = [];
+        st.lockUntil = 0;
+        if (st.playerCount > 1) st.turn = (st.turn + 1) % st.playerCount;
+        pushReplayFrame(st); startTurnTimer(st); updateUI(); scheduleAIIfNeeded();
+      }, 720);
+    }
+  }
+
   // ==================== AI DISPATCHER ====================
   function computeBestMoveForCurrentGame(level) {
     const st = getActiveState(), gk = FCS.currentGame;
@@ -979,6 +1132,8 @@
     if (gk === 'gobblet') return PT.aiChooseGobblet(st, st.turn, level);
     if (gk === 'snakesladders') return PT.aiHintSnakesLadders(st);
     if (gk === 'ludo') return PT.aiChooseLudo(st, st.turn, level);
+    if (gk === 'hkmonopoly') return FCS.v5.aiChooseHkMonopoly(st, level);
+    if (gk === 'memorymatch') return FCS.v5.hintMemoryMatch(st);
     if (gk === 'battleship') {
       const pt = HD.hintBattleship(st);
       return pt ? { data: pt, reason: `建議射擊雷達坐標 ${'ABCDEFGHIJ'[pt.c]}${pt.r + 1}！` } : null;
@@ -1043,6 +1198,11 @@
       else if (gkSnap === 'gobblet') executeGobbletMove(choice.move);
       else if (gkSnap === 'snakesladders') executeSnakesLaddersRoll();
       else if (gkSnap === 'ludo') { if (choice.ludoRoll) executeLudoRoll(); else if (choice.planeId) executeLudoPlaneMove(choice.planeId, false); }
+      else if (gkSnap === 'hkmonopoly') { if (choice.hkmRoll) executeHkmRoll(); else executeHkmDecision(Boolean(choice.hkmBuy)); }
+      else if (gkSnap === 'memorymatch') {
+        const pick = FCS.v5.aiChooseMemoryCard(curSt, lv);
+        if (pick >= 0) executeMemoryFlip(pick);
+      }
     }, delay);
   }
 
@@ -1127,7 +1287,7 @@
 
   function drawHintOverlay(now) {
     const hm = FCS.hintMove;
-    if (!hm || hm.game !== FCS.currentGame || ['lostcities', 'dotsboxes', 'chinesecheckers', 'gobblet', 'snakesladders', 'ludo', 'battleship', 'guesswho', 'junqi', 'mastermind', 'uno', 'quickdraw', 'minesweeper'].includes(FCS.currentGame)) return;
+    if (!hm || hm.game !== FCS.currentGame || ['lostcities', 'dotsboxes', 'chinesecheckers', 'gobblet', 'snakesladders', 'ludo', 'battleship', 'guesswho', 'junqi', 'mastermind', 'uno', 'quickdraw', 'minesweeper', 'hkmonopoly', 'nonogram', 'pegsolitaire', 'memorymatch'].includes(FCS.currentGame)) return;
     const pulse = animOn() ? (0.55 + 0.45 * Math.sin(now * 0.009)) : 0.9;
     const fromPt = cellCenter(hm.fromC, hm.fromR), toPt = cellCenter(hm.toC, hm.toR);
     ctx.save();
@@ -1159,6 +1319,9 @@
     if (slAnim && FCS.currentGame === 'snakesladders') stepSnakesLaddersAnim(now);
     if (ludoDiceAnim && FCS.currentGame === 'ludo' && now - ludoDiceAnim.startTime >= ludoDiceAnim.dur) {
       const done = ludoDiceAnim; ludoDiceAnim = null; finishLudoRoll(FCS.games.ludo, done.val);
+    }
+    if (hkmDiceAnim && FCS.currentGame === 'hkmonopoly' && now - hkmDiceAnim.startTime >= hkmDiceAnim.dur) {
+      const done = hkmDiceAnim; hkmDiceAnim = null; finishHkmRoll(FCS.games.hkmonopoly, done.val);
     }
 
     const gk = FCS.currentGame;
@@ -1202,6 +1365,10 @@
       RP2.drawQuickDrawBoard(ctx, st, now, { width: cssW, height: cssH, isDrawer: P2P.isLocalQdDrawer(st) });
     } else if (gk === 'minesweeper') {
       RP2.drawMinesweeperBoard(ctx, st, now, { width: cssW, height: cssH, hint: (FCS.hintMove && FCS.hintMove.game === 'minesweeper') ? FCS.hintMove.data : null });
+    } else if (gk === 'hkmonopoly') {
+      FCS.renderV5.drawHkMonopolyBoard(ctx, st, now, { width: cssW, height: cssH, hkmDiceAnim });
+    } else if (gk === 'memorymatch') {
+      FCS.renderV5.drawMemoryMatchBoard(ctx, st, now, { width: cssW, height: cssH });
     } else if (FCS.SOLO_GAMES && FCS.SOLO_GAMES.includes(gk)) {
       const sEnv = { width: cssW, height: cssH };
       if (gk === 'solomine') FCS.renderSolo.drawSoloMineBoard(ctx, st, now, sEnv);
@@ -1209,6 +1376,8 @@
       else if (gk === 'sudoku') FCS.renderSolo.drawSudokuBoard(ctx, st, now, sEnv);
       else if (gk === 'game2048') FCS.renderSolo.draw2048Board(ctx, st, now, sEnv);
       else if (gk === 'klotski') FCS.renderSolo.drawKlotskiBoard(ctx, st, now, sEnv);
+      else if (gk === 'nonogram') FCS.renderV5.drawNonogramBoard(ctx, st, now, sEnv);
+      else if (gk === 'pegsolitaire') FCS.renderV5.drawPegSolitaireBoard(ctx, st, now, sEnv);
     } else if (P2P.isHiddenGame(gk)) {
       const hEnv = {
         width: cssW,
@@ -1309,12 +1478,7 @@
       for (let i = 0; i < cnt; i++) if (isSlotAI(`p${i + 1}`, st, gk)) aiCnt++;
       modeTxt.textContent = aiCnt === 0 ? `👥 ${cnt}人` : `🤖 ${cnt}人(${aiCnt}腦)`;
     } else if (FCS.SOLO_GAMES && FCS.SOLO_GAMES.includes(gk)) {
-      const sEnv = { width: cssW, height: cssH };
-      if (gk === 'solomine') FCS.renderSolo.drawSoloMineBoard(ctx, st, now, sEnv);
-      else if (gk === 'solitaire') FCS.renderSolo.drawSolitaireBoard(ctx, st, now, sEnv);
-      else if (gk === 'sudoku') FCS.renderSolo.drawSudokuBoard(ctx, st, now, sEnv);
-      else if (gk === 'game2048') FCS.renderSolo.draw2048Board(ctx, st, now, sEnv);
-      else if (gk === 'klotski') FCS.renderSolo.drawKlotskiBoard(ctx, st, now, sEnv);
+      modeTxt.textContent = '🎯 單人經典';
     } else if (P2P.isHiddenGame(gk)) {
       modeTxt.textContent = `🤖 L${cfg.aiLevel} / 📡聯機`;
     } else {
@@ -1340,8 +1504,12 @@
     const soloSubEl = document.getElementById('soloSubbar');
     const isSoloNow = Boolean(FCS.SOLO_GAMES && FCS.SOLO_GAMES.includes(gk));
     if (soloSubEl) soloSubEl.classList.toggle('visible', isSoloNow && showSub);
+    const hkmSubEl = document.getElementById('hkmSubbar');
+    if (hkmSubEl) hkmSubEl.classList.toggle('visible', gk === 'hkmonopoly' && showSub);
+    const memSubEl = document.getElementById('memSubbar');
+    if (memSubEl) memSubEl.classList.toggle('visible', gk === 'memorymatch' && showSub);
     document.getElementById('ccSubbar').classList.toggle('visible', gk === 'chinesecheckers' && showSub);
-    document.getElementById('partyCountSubbar').classList.toggle('visible', isMulti && !['chinesecheckers', 'uno', 'quickdraw'].includes(gk) && showSub);
+    document.getElementById('partyCountSubbar').classList.toggle('visible', isMulti && !['chinesecheckers', 'uno', 'quickdraw', 'hkmonopoly', 'memorymatch'].includes(gk) && showSub);
     document.getElementById('btnSlRoll').classList.toggle('hidden', gk !== 'snakesladders' && gk !== 'ludo');
     document.getElementById('replayBar').classList.toggle('visible', FCS.replay.active);
     document.getElementById('p2pFloatBar').classList.toggle('hidden', !isP2PNow || !showSub);
@@ -1381,8 +1549,18 @@
         p2R.textContent = rec && rec.bestMoves ? `🏆 最少 ${rec.bestMoves} 步` : (st.stageName || `${st.cols}×${st.rows}`);
         renderLostTray(p1T, st.mode === 'klotski' ? `目標：護送曹操到下方出口` : `按 1–${st.cols * st.rows - 1} 順序拼回`, 'text');
         renderLostTray(p2T, rec && rec.bestSec ? `最佳時間 ${formatDuration(rec.bestSec)}` : '點擊或拖曳木塊滑動', 'text');
+      } else if (gk === 'nonogram') {
+        p1R.textContent = st.won ? st.puzzleName : `🖼️ ${st.size}×${st.size}`;
+        p2R.textContent = rec && rec.bestSec ? `⏱ ${formatDuration(rec.bestSec)}` : `誤 ${st.mistakes}`;
+        renderLostTray(p1T, st.tool === 'fill' ? '⬛ 填色模式（支援滑動連填）' : '❌ 標叉排除模式', 'text');
+        renderLostTray(p2T, st.won ? `🎨 彩繪揭曉：${st.puzzleName}` : `失誤 ${st.mistakes} 次 · 共 ${st.moves} 步`, 'text');
+      } else if (gk === 'pegsolitaire') {
+        p1R.textContent = `💎 餘 ${st.pegsLeft} 粒`;
+        p2R.textContent = st.rankTitle || (rec && rec.bestSec ? `⏱ ${formatDuration(rec.bestSec)}` : `已跳 ${st.moves} 步`);
+        renderLostTray(p1T, `剩餘寶石 ${st.pegsLeft}/32 · 目標剩 1 粒居中`, 'text');
+        renderLostTray(p2T, st.rankTitle || '點寶石再點青色發光空位跳吃', 'text');
       }
-      tt.textContent = st.won ? '🏆 恭喜通關！' : (st.gameOver ? '😅 再接再厲' : (st.isDaily ? '📅 每日挑戰' : `${meta.icon} 進行中`));
+      tt.textContent = st.won ? '🏆 恭喜通關！' : (st.gameOver ? (st.rankTitle || '😅 再接再厲') : (st.isDaily ? '📅 每日挑戰' : `${meta.icon} 進行中`));
       if (st.won) tb.classList.add('win-p1');
       hint.textContent = st.lastEvent || '';
       if (soloSubEl && showSub) {
@@ -1394,8 +1572,9 @@
           updateUI(); resizeCanvas();
         }, () => updateUI());
       }
-      document.getElementById('btnUndo').disabled = (gk === 'game2048' ? (st.undosLeft <= 0 || !st.history.length) : (!st.history || !st.history.length)) || st.won;
+      document.getElementById('btnUndo').disabled = (gk === 'game2048' ? (st.undosLeft <= 0 || !st.history.length) : (!st.history || !st.history.length)) || (gk !== 'pegsolitaire' && st.won);
       document.getElementById('btnHint').disabled = st.won || (gk !== 'solomine' && st.gameOver);
+      if (FCS.tabletop) FCS.tabletop.syncTabletopUI();
       syncAudioButtons();
       updateTimerDisplay();
       return;
@@ -1415,7 +1594,9 @@
     const setNames = (s1, s2) => {
       const d1 = getPlayerDisplay('p1', s1, isSlotAI('p1', st, gk), getSlotAILevel('p1', gk));
       const d2 = getPlayerDisplay('p2', s2, isSlotAI('p2', st, gk), getSlotAILevel('p2', gk));
-      p1Av.textContent = d1.avatar; p1N.textContent = d1.name;
+      const titleObj = FCS.quest && FCS.quest.getEquippedTitleObj ? FCS.quest.getEquippedTitleObj() : null;
+      p1Av.textContent = d1.avatar;
+      p1N.textContent = titleObj ? `${d1.name} · ${titleObj.icon}${titleObj.name}` : d1.name;
       p2Av.textContent = d2.avatar; p2N.textContent = d2.name;
     };
 
@@ -1834,6 +2015,64 @@
       tt.textContent = st.gameOver ? '🏆 王牌機師奪冠！' : `輪到 ${PT.PARTY_PLAYERS[st.turn].name}`;
       setMultiTurnUI(st.turn, st.gameOver, st.winner);
       hint.textContent = st.lastEvent;
+    } else if (gk === 'hkmonopoly') {
+      sub.textContent = `香港地產小富翁（${st.playerCount}人 · ${st.ruleMode === 'rounds20' ? '20回合總資產賽' : '破產淘汰賽'}）`;
+      const nwStr = st.players.map((p, i) => `${PT.PARTY_PLAYERS[i].initial}$${FCS.v5.hkmCalcNetWorth(st, i).toLocaleString()}`).join(' · ');
+      setNames('紅方地產王', st.playerCount > 2 ? `其餘 ${st.playerCount - 1} 位` : '藍方地產王');
+      p1D.className = 'side-dot red'; p2D.className = `side-dot ${DOT_CLASS_BY_IDX[st.turn] || 'blue'}`;
+      p1R.className = 'remain-badge red'; p2R.className = 'remain-badge blue';
+      p1T.className = 'lost-tray red'; p2T.className = 'lost-tray blue';
+      p1R.textContent = `HK$${st.players[0].cash.toLocaleString()}`;
+      p2R.textContent = st.ruleMode === 'rounds20' ? `第 ${Math.min(st.round, st.maxRounds)}/${st.maxRounds} 輪` : `第 ${st.round} 輪`;
+      p1Title.textContent = '各家總資產：'; p2Title.textContent = '地產動態：';
+      document.getElementById('p1LostCount').textContent = `${Object.values(st.owners).filter(o => o === 0).length}地`;
+      document.getElementById('p2LostCount').textContent = `${Object.values(st.owners).filter(o => o === 1).length}地`;
+      renderLostTray(p1T, nwStr, 'text');
+      renderLostTray(p2T, st.lastEvent, 'text');
+      document.getElementById('refTitle').textContent = '香港小富翁規則';
+      document.getElementById('refBody').innerHTML = '擲骰買地起 3 層小樓收租 · 🚇 港鐵快線過海<br/>支援「20 回合總資產最高」與「破產賽」雙模式！';
+      const canRoll = !st.gameOver && st.phase === 'roll' && !hkmDiceAnim && !isAITurn(st) && !FCS.replay.active;
+      const canDecide = !st.gameOver && st.phase === 'decide' && !isAITurn(st) && !FCS.replay.active;
+      const rollBtn = document.getElementById('btnHkmRoll');
+      const buyBtn = document.getElementById('btnHkmBuy');
+      const skipBtn = document.getElementById('btnHkmSkip');
+      if (rollBtn) { rollBtn.disabled = !canRoll; rollBtn.classList.toggle('hidden', st.phase === 'decide'); }
+      if (buyBtn && skipBtn) {
+        buyBtn.classList.toggle('hidden', !canDecide);
+        skipBtn.classList.toggle('hidden', !canDecide);
+        if (canDecide && st.pendingTile !== null) {
+          const tile = FCS.v5.HKM_TILES[st.pendingTile];
+          const isBuy = st.owners[tile.idx] === undefined;
+          buyBtn.textContent = isBuy ? `🏠 買【${tile.name}】($${tile.price})` : `🏗️ 升級起樓 ($${tile.build})`;
+        }
+      }
+      const modeToggle = document.getElementById('btnHkmRuleMode');
+      if (modeToggle) modeToggle.textContent = st.ruleMode === 'rounds20' ? '🏆 20回合賽' : '💥 破產賽';
+      tt.textContent = st.gameOver ? '🏆 香港首富誕生！' : `輪到 ${PT.PARTY_PLAYERS[st.turn].name}`;
+      setMultiTurnUI(st.turn, st.gameOver, st.winner);
+      hint.textContent = st.lastEvent;
+    } else if (gk === 'memorymatch') {
+      const theme = FCS.v5.MM_THEMES[st.themeKey] || FCS.v5.MM_THEMES.animals;
+      sub.textContent = `親子記憶翻牌（${theme.label} · ${st.sizeKey} · ${st.playerCount}人）`;
+      const scStr = st.scores.map((s, i) => `${PT.PARTY_PLAYERS[i].initial}${s}分`).join(' · ');
+      setNames('1號玩家', st.playerCount > 1 ? (st.playerCount > 2 ? `其餘 ${st.playerCount - 1} 位` : '2號玩家') : '單人計時');
+      p1D.className = 'side-dot red'; p2D.className = `side-dot ${DOT_CLASS_BY_IDX[st.turn] || 'blue'}`;
+      p1R.className = 'remain-badge red'; p2R.className = 'remain-badge blue';
+      p1T.className = 'lost-tray red'; p2T.className = 'lost-tray blue';
+      p1R.textContent = `${st.scores[0]} 分`; p2R.textContent = `配對 ${st.matchedPairs}/${st.totalPairs}`;
+      p1Title.textContent = '各家得分：'; p2Title.textContent = '翻牌進度：';
+      document.getElementById('p1LostCount').textContent = `${st.scores[0]}`;
+      document.getElementById('p2LostCount').textContent = `${st.moves}次`;
+      renderLostTray(p1T, scStr, 'text');
+      renderLostTray(p2T, st.lastEvent, 'text');
+      document.getElementById('refTitle').textContent = '記憶翻牌規則';
+      document.getElementById('refBody').innerHTML = '連續翻出相同圖案得分兼觸發 Combo 加分<br/>支援 4 套主題（含香港點心）及 1–4 人／AI！';
+      const selTh = document.getElementById('selMemTheme');
+      if (selTh && selTh.value !== st.themeKey) selTh.value = st.themeKey;
+      document.querySelectorAll('[data-memsize]').forEach(b => b.classList.toggle('active', b.dataset.memsize === st.sizeKey));
+      tt.textContent = st.gameOver ? '🏆 記憶之王誕生！' : (st.playerCount === 1 ? `🃏 配對 ${st.matchedPairs}/${st.totalPairs}` : `輪到 ${PT.PARTY_PLAYERS[st.turn].name}`);
+      setMultiTurnUI(st.turn, st.gameOver, st.winner);
+      hint.textContent = st.lastEvent;
     } else {
       // Othello
       sub.textContent = '黑白棋（Reversi）· 翡翠絲絨翻轉';
@@ -1870,6 +2109,7 @@
     document.getElementById('btnUndo').disabled = FCS.replay.active || (!P2P.isP2PActiveFor(gk) && (!Array.isArray(st.history) || st.history.length === 0)) || (P2P.isP2PActiveFor(gk) && (P2P.isHiddenGame(gk) || gk === 'uno' || gk === 'quickdraw'));
     const hideHint = FCS.replay.active || st.gameOver || isAITurn(st) || gk === 'quickdraw' || (gk === 'lostcities' && (st.handHidden || (isP2PNow && st.turn !== 'p1'))) || (P2P.isHiddenGame(gk) && st.phase === 'setup');
     document.getElementById('btnHint').disabled = hideHint;
+    if (FCS.tabletop) FCS.tabletop.syncTabletopUI();
     syncAudioButtons();
     updateTimerDisplay();
   }
@@ -1987,6 +2227,18 @@
     }
 
     if (gk === 'snakesladders') { executeSnakesLaddersRoll(); return; }
+
+    if (gk === 'hkmonopoly') {
+      if (st.phase === 'roll') executeHkmRoll();
+      return;
+    }
+
+    if (gk === 'memorymatch') {
+      const zones = FCS.renderV5.getHitZones().memory || [];
+      const hit = zones.find(z => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h);
+      if (hit) executeMemoryFlip(hit.idx);
+      return;
+    }
 
     if (gk === 'ludo') {
       if (st.phase === 'roll') { executeLudoRoll(); return; }
@@ -2109,7 +2361,7 @@
     const stageW = rect.width > 120 ? rect.width : (window.innerWidth - 16);
     const stageH = rect.height > 150 ? rect.height : (window.innerHeight - (FCS.boardZoomMode ? 20 : 225));
     let extraH = (hint && !hint.classList.contains('hidden')) ? (hint.offsetHeight + 5) : 0;
-    ['goSubbar', 'chessSubbar', 'lcSubbar', 'bsSubbar', 'gwSubbar', 'jqSubbar', 'mmSubbar', 'unoSubbar', 'qdSubbar', 'msSubbar', 'soloSubbar', 'ccSubbar', 'partyCountSubbar', 'replayBar'].forEach(id => {
+    ['goSubbar', 'chessSubbar', 'lcSubbar', 'bsSubbar', 'gwSubbar', 'jqSubbar', 'mmSubbar', 'unoSubbar', 'qdSubbar', 'msSubbar', 'soloSubbar', 'hkmSubbar', 'memSubbar', 'ccSubbar', 'partyCountSubbar', 'replayBar'].forEach(id => {
       const el = document.getElementById(id); if (el && el.classList.contains('visible')) extraH += el.offsetHeight + 5;
     });
     ['gwAnswerBanner', 'p2pNegotiateBanner', 'p2pFloatBar'].forEach(id => {
@@ -2165,6 +2417,14 @@
       cssW = Math.min(availW, Math.max(270, Math.floor(availH * 0.85)), 560);
       cssH = Math.min(availH, Math.max(320, Math.floor(cssW * 1.18)), 660);
       cellSize = Math.floor(cssW / 4); boardPad = 10;
+    } else if (gk === 'hkmonopoly') {
+      const side = Math.min(availW, availH, 640);
+      cssW = Math.floor(side); cssH = Math.floor(side);
+      cellSize = Math.floor(side / 6); boardPad = 6;
+    } else if (gk === 'memorymatch') {
+      cssW = Math.min(availW, 640);
+      cssH = Math.min(availH, Math.max(300, Math.floor(cssW * 0.88)), 580);
+      cellSize = Math.floor(cssW / 6); boardPad = 10;
     } else if (FCS.SOLO_GAMES && FCS.SOLO_GAMES.includes(gk)) {
       if (gk === 'solitaire') {
         cssW = Math.min(availW, 680);
@@ -2249,6 +2509,8 @@
     else if (gk === 'mastermind') st = HD.createMastermindState(false, cfg.firstMover === 'ai' ? 'enemy' : 'me');
     else if (gk === 'uno') st = P2.createUnoState(pc);
     else if (gk === 'quickdraw') st = P2.createQuickDrawState(pc, false);
+    else if (gk === 'hkmonopoly') st = FCS.v5.createHkMonopolyState(pc, opts.hkmRuleMode || 'rounds20');
+    else if (gk === 'memorymatch') st = FCS.v5.createMemoryMatchState(pc, opts.memTheme || 'animals', opts.memSize || '4x4');
     else if (FCS.SOLO_GAMES && FCS.SOLO_GAMES.includes(gk)) st = FCS.soloCtrl.createSoloState(gk, opts.variant, opts.seed, opts.isDaily);
     else st = P2.createMinesweeperState();
     if (!st.history) st.history = [];
@@ -2271,6 +2533,9 @@
     FCS.games[FCS.currentGame] = createFreshGameState(FCS.currentGame, {
       size: cur && cur.size,
       variant: cur && cur.variant,
+      hkmRuleMode: cur && cur.ruleMode,
+      memTheme: cur && cur.themeKey,
+      memSize: cur && cur.sizeKey,
       playerCount: MULTIPLAYER_GAMES.includes(FCS.currentGame) ? cfg.playerCount : 2,
       ccRuleMode: cfg.ccRuleMode
     });
@@ -2285,6 +2550,7 @@
     cancelPendingAI(); clearHint(); clearAllAnims(); FCS.fx.clearAll();
     FCS.currentGame = gk;
     trackGameVisited(gk);
+    if (FCS.quest) FCS.quest.notifyEvent('game_visit', { game: gk });
     FCS.audio.setGameTheme(gk);
     document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.game === gk));
     FCS.audio.playSfx('select');
@@ -2349,6 +2615,7 @@
     const pb = getPartyBoard();
     const totalWins = Object.values(pb.scores || {}).reduce((a, b) => a + (b.wins || 0), 0);
     document.getElementById('lobbyPartyBadge').textContent = pb.enabled ? `🏆 今晚已賽 ${totalWins} 局` : '積分賽已暫停';
+    if (FCS.quest) FCS.quest.syncLobbyQuestBadge();
 
     // Daily Challenge Spotlight
     const daily = FCS.solo.getDailyChallengeInfo();
@@ -2440,6 +2707,7 @@
     bv.className = `mini-btn ${pf.voiceEnabled ? 'load' : 'del'}`;
     document.getElementById('btnPrefAnim').textContent = animOn() ? '✨ 動畫已開啟' : '⚡ 動畫已關閉';
     document.getElementById('btnPrefTips').textContent = pf.tipsGlobalOff ? '💬 新手提示已關' : '💬 新手提示已開';
+    if (FCS.eyeCare) FCS.eyeCare.syncEyeCareSettingsUI();
 
     // Tab 2: Party Scoreboard
     const pb = getPartyBoard();
@@ -2582,9 +2850,13 @@
       mastermind: ['📖 密碼破譯大師（Mastermind 雙人互考）規則', `<li><strong>1. 設定密碼：</strong>雙方先用 6 色珠各自秘密設定 4 粒密碼，按「✅ 鎖定密碼」開戰。</li><li><strong style="color:#0284c7;">2. 黑白釘線索：</strong>每輪猜測 4 粒顏色珠，系統自動回傳 <strong>⚫ 黑釘（顏色＋位置全對）</strong>與 <strong>⚪ 白釘（顏色對但位置錯）</strong>。</li><li><strong style="color:#15803d;">3. 勝負：</strong>10 回合內率先破譯出 4 粒 ⚫ 黑釘者奪冠！</li>`],
       uno: ['📖 彩虹接龍牌（簡易 UNO 親子版 · 2–5人）規則', `<li><strong>1. 出牌規則：</strong>打出與棄牌堆頂部<strong>同顏色、同數字或同功能</strong>嘅牌，或隨時出 🌈 萬能變色／+4 牌！無牌可出請按牌庫抽 1 張。</li><li><strong style="color:#dc2626;">2. 功能牌特效：</strong><strong>+2</strong> 下家罰抽 2 張、<strong>🚫 跳過</strong>下家、<strong>🔄 反轉</strong>順序、<strong>🌈 變色／+4</strong> 指定下個顏色！</li><li><strong style="color:#d97706;">3. UNO 勝利：</strong>剩最後 1 張牌自動高呼 UNO！率先出清手牌者奪冠，支援 2–5 部機掃 QR 聯機各自保密手牌！</li>`],
       quickdraw: ['📖 你畫我估（Quick Draw · 125+ 港式詞庫）規則', `<li><strong>1. 離線 125+ 港式題庫：</strong>涵蓋動物、港式美食（菠蘿油／蛋撻／雞蛋仔等）、交通工具、日常用品與自然景觀。</li><li><strong style="color:#0284c7;">2. 即時筆畫串流：</strong>畫家喺畫布用 8 色畫筆作畫，所有連線手機即時見到筆畫！</li><li><strong style="color:#16a34a;">3. 小朋友友善 4 選 1 搶答：</strong>估畫玩家可點 4 選 1 快捷按鈕或輸入答案搶答，估中 +20 分、畫家 +10 分！</li>`],
-      minesweeper: ['📖 掃雷大對決（Minesweeper Versus 9×9）規則', `<li><strong>1. 輪流掘寶：</strong>雙方輪流點擊 9×9 雷區方格；掘出安全格即 <strong>+1 分</strong>（空白區連鎖展開全部計分！），並顯示周圍地雷數字。</li><li><strong style="color:#dc2626;">2. 插旗與踩雷：</strong>可切換 🚩 插旗模式做記號（唔扣回合）；踩中地雷會爆炸並扣 3 分換手！</li><li><strong style="color:#0284c7;">3. 勝負：</strong>全部安全格掘完或所有地雷引爆時，高分者勝出！</li>`]
+      minesweeper: ['📖 掃雷大對決（Minesweeper Versus 9×9）規則', `<li><strong>1. 輪流掘寶：</strong>雙方輪流點擊 9×9 雷區方格；掘出安全格即 <strong>+1 分</strong>（空白區連鎖展開全部計分！），並顯示周圍地雷數字。</li><li><strong style="color:#dc2626;">2. 插旗與踩雷：</strong>可切換 🚩 插旗模式做記號（唔扣回合）；踩中地雷會爆炸並扣 3 分換手！</li><li><strong style="color:#0284c7;">3. 勝負：</strong>全部安全格掘完或所有地雷引爆時，高分者勝出！</li>`],
+      hkmonopoly: ['📖 香港地產小富翁（20格香港地標）規則', `<li><strong>1. 20 格香港地標：</strong>由起點出發（經過領 HK$2,000），遊走旺角、尖沙咀、沙田、馬鞍山、西貢、海洋公園、銅鑼灣、赤柱、迪士尼、中環、香港機場、太平山頂！</li><li><strong style="color:#0284c7;">2. 買地起樓與港鐵快線：</strong>無人地皮可買入，返到自己地皮可升級起最多 <strong>3 層立體小樓</strong>收高租；踩中 🚇 港鐵快線即時過海傳送！</li><li><strong style="color:#d97706;">3. 雙勝利模式：</strong>可選「🏆 20 回合限時總資產最高（快節奏親子首選）」或「💥 破產淘汰賽」！</li>`],
+      nonogram: ['📖 數織繪圖（Nonogram / Picross）規則', `<li><strong>1. 數字線索：</strong>每行／每列嘅數字代表該行連續需要填色嘅方格長度（多組數字間至少隔 1 格空白）。</li><li><strong style="color:#0284c7;">2. 手機順滑操作：</strong>一鍵切換「⬛ 填色／❌ 標叉」，支援滑動連填；達成嘅行列數字自動變灰！</li><li><strong style="color:#16a34a;">3. 彩繪揭曉：</strong>解開整幅圖後自動變身全彩像素插畫慶祝！</li>`],
+      pegsolitaire: ['📖 孔明棋／獨立鑽石（33格英式十字）規則', `<li><strong>1. 跳吃規則：</strong>點選任何寶石，水平或垂直跳過相鄰 1 粒寶石落入後方空位，即可將被跳過嘅寶石食走。</li><li><strong style="color:#d97706;">2. 終局評級：</strong>再無合法步法時結算——最後剩 1 粒且居正中為「<strong>👑 傳奇宗師</strong>」、剩 1 粒任意位為「🏆 鑽石大師」！</li>`],
+      memorymatch: ['📖 親子記憶翻牌對決（4大主題）規則', `<li><strong>1. 翻牌配對：</strong>輪流翻開兩張卡，相同圖案即得分並可繼續連翻，觸發 <strong>🔥 Combo 連配加分</strong>！</li><li><strong style="color:#0284c7;">2. 多元玩法：</strong>內置可愛動物、香港點心、交通工具、太空探險 4 套卡組，支援 1P 計時／2–4P／AI／QR 聯機！</li>`]
     };
-    const [title, html] = map[FCS.currentGame]; t.textContent = title; l.innerHTML = html;
+    const [title, html] = map[FCS.currentGame] || ['📖 遊戲規則', '<li>請按照畫面提示操作，祝你玩得開心！</li>']; t.textContent = title; l.innerHTML = html;
     document.getElementById('rulesModal').classList.add('open');
   }
 
@@ -2779,6 +3051,79 @@
       else executeSnakesLaddersRoll();
     });
 
+    // 🔄 Fold 7 Tabletop Mode & P2 Rotated Quick Actions
+    const btnTabletop = document.getElementById('btnTabletop');
+    if (btnTabletop) btnTabletop.addEventListener('click', () => { FCS.tabletop.toggleTabletopMode(); updateUI(); });
+    const btnP2Undo = document.getElementById('btnP2Undo');
+    if (btnP2Undo) btnP2Undo.addEventListener('click', performSmartUndo);
+    const btnP2Hint = document.getElementById('btnP2Hint');
+    if (btnP2Hint) btnP2Hint.addEventListener('click', () => document.getElementById('btnHint').click());
+    const btnP2Dice = document.getElementById('btnP2Dice');
+    if (btnP2Dice) btnP2Dice.addEventListener('click', () => {
+      if (FCS.currentGame === 'hkmonopoly') executeHkmRoll();
+      else if (FCS.currentGame === 'ludo') executeLudoRoll();
+      else if (FCS.currentGame === 'snakesladders') executeSnakesLaddersRoll();
+    });
+
+    // 🏙️ HK Monopoly Subbar
+    const btnHkmRoll = document.getElementById('btnHkmRoll');
+    if (btnHkmRoll) btnHkmRoll.addEventListener('click', executeHkmRoll);
+    const btnHkmBuy = document.getElementById('btnHkmBuy');
+    if (btnHkmBuy) btnHkmBuy.addEventListener('click', () => executeHkmDecision(true));
+    const btnHkmSkip = document.getElementById('btnHkmSkip');
+    if (btnHkmSkip) btnHkmSkip.addEventListener('click', () => executeHkmDecision(false));
+    const btnHkmRuleMode = document.getElementById('btnHkmRuleMode');
+    if (btnHkmRuleMode) btnHkmRuleMode.addEventListener('click', () => {
+      const cur = FCS.games.hkmonopoly;
+      const nextMode = (cur && cur.ruleMode === 'rounds20') ? 'bankrupt' : 'rounds20';
+      FCS.games.hkmonopoly = createFreshGameState('hkmonopoly', { playerCount: getGameMode('hkmonopoly').playerCount, hkmRuleMode: nextMode });
+      FCS.audio.playSfx('select'); updateUI(); resizeCanvas();
+      showToast(nextMode === 'rounds20' ? '🏆 已切換至「20 回合總資產最高」模式' : '💥 已切換至「破產淘汰賽」模式');
+    });
+    const btnHkmSeats = document.getElementById('btnHkmSeats');
+    if (btnHkmSeats) btnHkmSeats.addEventListener('click', openModeModal);
+
+    // 🃏 Memory Match Subbar
+    const selMemTheme = document.getElementById('selMemTheme');
+    if (selMemTheme) selMemTheme.addEventListener('change', (e) => {
+      const cur = FCS.games.memorymatch;
+      FCS.games.memorymatch = createFreshGameState('memorymatch', { playerCount: getGameMode('memorymatch').playerCount, memTheme: e.target.value, memSize: (cur && cur.sizeKey) || '4x4' });
+      FCS.audio.playSfx('select'); updateUI(); resizeCanvas();
+    });
+    document.querySelectorAll('[data-memsize]').forEach(b => b.addEventListener('click', () => {
+      const cur = FCS.games.memorymatch;
+      FCS.games.memorymatch = createFreshGameState('memorymatch', { playerCount: getGameMode('memorymatch').playerCount, memTheme: (cur && cur.themeKey) || 'animals', memSize: b.dataset.memsize });
+      FCS.audio.playSfx('select'); updateUI(); resizeCanvas();
+    }));
+    const btnMemSeats = document.getElementById('btnMemSeats');
+    if (btnMemSeats) btnMemSeats.addEventListener('click', openModeModal);
+
+    // 👀 Eye-Care Settings & Modal
+    document.querySelectorAll('[data-eyecare]').forEach(b => b.addEventListener('click', () => FCS.eyeCare.setEyeLimitMinutes(Number(b.dataset.eyecare))));
+    const btnEyeExtend = document.getElementById('btnEyeCareExtend');
+    if (btnEyeExtend) btnEyeExtend.addEventListener('click', () => FCS.eyeCare.openParentMathGate());
+    const btnEyeVerify = document.getElementById('btnEyeCareVerify');
+    if (btnEyeVerify) btnEyeVerify.addEventListener('click', () => FCS.eyeCare.verifyParentMathUnlock());
+    const btnEyeRest = document.getElementById('btnEyeCareRest');
+    if (btnEyeRest) btnEyeRest.addEventListener('click', () => FCS.eyeCare.acceptEyeCareRest());
+
+    // 🌟 Weekly Family Quest & Wardrobe Modal
+    const btnLobbyQuest = document.getElementById('btnLobbyQuest');
+    if (btnLobbyQuest) btnLobbyQuest.addEventListener('click', () => {
+      document.getElementById('lobbyModal').classList.remove('open');
+      FCS.quest.renderQuestModal('quests');
+      document.getElementById('questModal').classList.add('open');
+      FCS.audio.playSfx('select');
+    });
+    const btnCloseQuest = document.getElementById('btnCloseQuest');
+    if (btnCloseQuest) btnCloseQuest.addEventListener('click', () => { document.getElementById('questModal').classList.remove('open'); updateUI(); });
+    const questModal = document.getElementById('questModal');
+    if (questModal) questModal.addEventListener('click', (e) => { if (e.target.id === 'questModal') { questModal.classList.remove('open'); updateUI(); } });
+    document.querySelectorAll('[data-questtab]').forEach(b => b.addEventListener('click', () => {
+      FCS.quest.renderQuestModal(b.dataset.questtab);
+      FCS.audio.playSfx('select');
+    }));
+
     // Top bar actions
     document.getElementById('btnHint').addEventListener('click', () => {
       const st = getActiveState(), gk = FCS.currentGame;
@@ -2795,7 +3140,7 @@
       FCS.audio.unlock(); FCS.audio.playSfx('select');
       const best = computeBestMoveForCurrentGame(5);
       if (!best) { showToast('目前暫無建議步法'); return; }
-      if (best.pass || best.slRoll || best.ludoRoll) { showToast(`💡 ${best.reason}`); return; }
+      if (best.pass || best.slRoll || best.ludoRoll || best.hkmRoll || best.hkmBuy || best.hkmSkip) { showToast(`💡 ${best.reason}`); return; }
       FCS.hintMove = Object.assign({ game: gk, ts: performance.now() }, best);
       showToast(`💡 建議：${best.reason}`);
     });
@@ -2805,10 +3150,17 @@
     document.getElementById('saveModal').addEventListener('click', (e) => { if (e.target.id === 'saveModal') e.target.classList.remove('open'); });
     document.getElementById('btnDoSave').addEventListener('click', saveCurrentGame);
     document.getElementById('btnExportSaves').addEventListener('click', () => {
-      const blob = new Blob([JSON.stringify(readSaves(), null, 2)], { type: 'application/json' });
+      const payload = {
+        version: '5.0.0',
+        exportedAt: formatDateNow(),
+        saves: readSaves(),
+        quest: FCS.quest ? FCS.quest.exportQuestBackup() : null,
+        prefs: getPrefs()
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob), a = document.createElement('a');
-      a.href = url; a.download = `family_chess_saves_${formatDateNow().slice(0, 10)}.json`;
-      a.click(); URL.revokeObjectURL(url); showToast('已匯出存檔備份 (.json)');
+      a.href = url; a.download = `family_chess_backup_v5_${formatDateNow().slice(0, 10)}.json`;
+      a.click(); URL.revokeObjectURL(url); showToast('已匯出完整備份（含存檔、每週任務星星與獎勵衣櫃 .json）');
     });
     document.getElementById('btnImportSaves').addEventListener('click', () => document.getElementById('importFileInput').click());
     document.getElementById('importFileInput').addEventListener('change', (e) => {
@@ -2816,10 +3168,15 @@
       const reader = new FileReader();
       reader.onload = () => {
         try {
-          const imp = JSON.parse(String(reader.result)); if (!Array.isArray(imp)) throw new Error();
-          const merged = [...imp, ...readSaves()].filter((v, i, arr) => arr.findIndex(x => x.id === v.id) === i);
-          writeSaves(merged); renderSaveList(); showToast(`成功匯入 ${imp.length} 個存檔！`);
-        } catch (_) { showToast('存檔格式唔啱，匯入失敗'); }
+          const parsed = JSON.parse(String(reader.result));
+          const impSaves = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.saves) ? parsed.saves : null);
+          if (!impSaves) throw new Error();
+          const merged = [...impSaves, ...readSaves()].filter((v, i, arr) => arr.findIndex(x => x.id === v.id) === i);
+          writeSaves(merged);
+          if (!Array.isArray(parsed) && parsed.quest && FCS.quest) FCS.quest.importQuestBackup(parsed.quest);
+          renderSaveList(); updateUI();
+          showToast(`成功匯入 ${impSaves.length} 個存檔${parsed.quest ? '及每週任務／衣櫃獎勵' : ''}！`);
+        } catch (_) { showToast('備份格式唔啱，匯入失敗'); }
       };
       reader.readAsText(file); e.target.value = '';
     });
@@ -2949,7 +3306,7 @@
   }
 
   FCS.handleBackPress = function () {
-    const modals = ['promoModal', 'p2pModal', 'lobbyModal', 'modeModal', 'saveModal', 'rulesModal', 'restartModal', 'victoryModal', 'hubModal'];
+    const modals = ['promoModal', 'eyeCareModal', 'questModal', 'p2pModal', 'lobbyModal', 'modeModal', 'saveModal', 'rulesModal', 'restartModal', 'victoryModal', 'hubModal'];
     for (const id of modals) {
       const el = document.getElementById(id);
       if (el && el.classList.contains('open')) {
@@ -2964,10 +3321,32 @@
 
   function boot() {
     applyTheme(getPrefs().theme);
+    if (FCS.quest) {
+      FCS.quest.applyEquippedBoardFrame();
+      FCS.quest.syncLobbyQuestBadge();
+    }
     FCS.preloadAssets();
     ALL_GAME_KEYS.forEach(gk => { FCS.games[gk] = createFreshGameState(gk); });
     FCS.audio.setGameTheme(FCS.currentGame);
     bindEvents();
+    if (FCS.eyeCare) {
+      FCS.eyeCare.startEyeCareTimer({
+        onAutoSave: (snap) => {
+          const list = readSaves().filter(s => s.id !== 'eyecare_autosave');
+          list.unshift(snap);
+          writeSaves(list);
+        },
+        onOpenLobby: () => {
+          renderLobbyModal();
+          document.getElementById('lobbyModal').classList.add('open');
+        }
+      });
+    }
+    if (FCS.net && FCS.net.onStatusChange) {
+      FCS.net.onStatusChange((st) => {
+        if (st === 'connected' && FCS.quest) FCS.quest.notifyEvent('p2p_connected', {});
+      });
+    }
     P2P.init({
       switchGame,
       resetCurrentGame,

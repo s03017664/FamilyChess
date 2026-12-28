@@ -16,9 +16,10 @@
   const PREFS_STORAGE_KEY = 'family_chess_suite_prefs_v3';
   const PARTY_SCORE_KEY = 'family_chess_suite_party_v31';
 
-  const SOLO_GAMES = ['solomine', 'solitaire', 'sudoku', 'game2048', 'klotski'];
+  const SOLO_GAMES = ['solomine', 'solitaire', 'sudoku', 'game2048', 'klotski', 'nonogram', 'pegsolitaire'];
 
   const ALL_GAME_KEYS = [
+    'hkmonopoly', 'nonogram', 'pegsolitaire', 'memorymatch',
     'solomine', 'solitaire', 'sudoku', 'game2048', 'klotski',
     'jungle', 'xiangqi', 'banqi', 'chess', 'go', 'othello', 'gomoku',
     'connect4', 'lostcities', 'dotsboxes', 'checkers',
@@ -27,12 +28,14 @@
     'uno', 'quickdraw', 'minesweeper'
   ];
 
-  // v4.1.0: All 22 multiplayer/duel games support QR P2P; 5 solo games support Same-Seed QR Race!
+  // v5.0.0: All 24 multiplayer/duel games support QR P2P; 7 solo games support Same-Seed QR Race!
   const P2P_GAMES = ALL_GAME_KEYS.filter(k => !SOLO_GAMES.includes(k));
-  const MULTI_DEVICE_GAMES = ['chinesecheckers', 'dotsboxes', 'snakesladders', 'ludo', 'uno', 'quickdraw'];
+  const MULTI_DEVICE_GAMES = ['hkmonopoly', 'memorymatch', 'chinesecheckers', 'dotsboxes', 'snakesladders', 'ludo', 'uno', 'quickdraw'];
   const FLIP_PERSPECTIVE_GAMES = ['jungle', 'xiangqi', 'banqi', 'chess', 'checkers'];
 
   const MULTIPLAYER_LIMITS = {
+    hkmonopoly:      { min: 2, max: 4 },
+    memorymatch:     { min: 1, max: 4 },
     chinesecheckers: { min: 2, max: 6 },
     dotsboxes:       { min: 2, max: 5 },
     snakesladders:   { min: 2, max: 5 },
@@ -44,7 +47,11 @@
   const MULTIPLAYER_GAMES = Object.keys(MULTIPLAYER_LIMITS);
 
   const GAME_META = {
-    solomine:        { icon: '💣', short: '經典踩地雷', label: '💣 經典踩地雷',   players: '🎯 單人/同題QR', cat: 'solo', desc: '7×7至16×30四難度 · 首擊必安全＋長按插旗＋邏輯提示', isNew: true, solo: true },
+    hkmonopoly:      { icon: '🏙️', short: '香港小富翁', label: '🏙️ 香港地產小富翁', players: '📡 2–4人/AI',    cat: 'party', desc: '20格香港地標＋港鐵快線＋起樓收租＋粵語事件播報', isNew: true, p2p: true },
+    nonogram:        { icon: '🖼️', short: '數織繪圖',   label: '🖼️ 數織繪圖 Picross', players: '🎯 單人/同題QR', cat: 'solo',  desc: '5×5親子與10×10經典 · 22款像素彩繪揭曉慶祝', isNew: true, solo: true },
+    pegsolitaire:    { icon: '💎', short: '孔明棋',     label: '💎 孔明棋／獨立鑽石', players: '🎯 單人/同題QR', cat: 'solo',  desc: '英式33格實木盤＋立體玉石跳吃 · 獨鑽居中傳奇宗師', isNew: true, solo: true },
+    memorymatch:     { icon: '🃏', short: '記憶翻牌',   label: '🃏 親子記憶翻牌對決', players: '📡 1–4人/AI',    cat: 'party', desc: '4大主題卡組（含香港點心）· 3D翻牌與連配Combo加分', isNew: true, p2p: true },
+    solomine:        { icon: '💣', short: '經典踩地雷', label: '💣 經典踩地雷',   players: '🎯 單人/同題QR', cat: 'solo', desc: '7×7至16×30四難度 · 首擊必安全＋長按插旗＋邏輯提示', solo: true },
     solitaire:       { icon: '🃏', short: '紙牌接龍',   label: '🃏 經典紙牌接龍', players: '🎯 單人/同題QR', cat: 'solo', desc: '翻1張/翻3張 · 點擊自動飛牌＋一鍵收牌彈跳慶祝', isNew: true, solo: true },
     sudoku:          { icon: '🔢', short: '經典數獨',   label: '🔢 經典數獨',     players: '🎯 單人/同題QR', cat: 'solo', desc: '4×4/6×6/9×9保證唯一解 · 鉛筆筆記＋衝突紅框提示', isNew: true, solo: true },
     game2048:        { icon: '🧊', short: '2048 寶石',  label: '🧊 2048 寶石方塊', players: '🎯 單人/同題QR', cat: 'solo', desc: '4×4與5×5立體寶石滑動合併 · 每局3次救命撤銷', isNew: true, solo: true },
@@ -78,7 +85,7 @@
       key: 'solo',
       tabLabel: '🎯 單人精選',
       sections: [
-        { title: '🎯 單人經典精選（離線紀錄 · 同題 QR 競速 · 每日挑戰）', keys: ['solomine', 'solitaire', 'sudoku', 'game2048', 'klotski'] },
+        { title: '🎯 單人經典精選（離線紀錄 · 同題 QR 競速 · 每日挑戰）', keys: ['nonogram', 'pegsolitaire', 'solomine', 'solitaire', 'sudoku', 'game2048', 'klotski'] },
         { title: '🤖 熱門單人挑戰電腦 AI 推薦', keys: ['xiangqi', 'chess', 'go', 'lostcities', 'battleship'] }
       ]
     },
@@ -86,7 +93,7 @@
       key: 'duel',
       tabLabel: '⚔️ 雙人對決',
       sections: [
-        { title: '⚔️ 經典雙人棋藝（同機面對面 ／ AI ／ QR 雙機正向視角）', keys: ['xiangqi', 'chess', 'go', 'gomoku', 'othello', 'jungle', 'checkers', 'banqi', 'connect4'] },
+        { title: '⚔️ 經典雙人棋藝（茶几面對面 180° ／ AI ／ QR 雙機正向視角）', keys: ['xiangqi', 'chess', 'go', 'gomoku', 'othello', 'jungle', 'checkers', 'banqi', 'connect4'] },
         { title: '🕵️ 雙機暗棋與策略對決（掃 QR Code 各自睇牌）', keys: ['lostcities', 'battleship', 'guesswho', 'junqi', 'mastermind', 'minesweeper'] }
       ]
     },
@@ -94,7 +101,7 @@
       key: 'party',
       tabLabel: '👨‍👩‍👧‍👦 多人派對',
       sections: [
-        { title: '👨‍👩‍👧‍👦 多人親子派對（2–6人 · QR 多機互通 ＋ AI 補位）', keys: ['ludo', 'snakesladders', 'chinesecheckers', 'gobblet', 'dotsboxes', 'uno', 'quickdraw'] }
+        { title: '👨‍👩‍👧‍👦 多人親子派對（1–6人 · QR 多機互通 ＋ AI 補位）', keys: ['hkmonopoly', 'memorymatch', 'ludo', 'snakesladders', 'chinesecheckers', 'gobblet', 'dotsboxes', 'uno', 'quickdraw'] }
       ]
     }
   ];
@@ -146,10 +153,18 @@
     { id: 'solo_solitaire_ace',icon: '🃏', name: '接龍大師',     desc: '經典紙牌接龍收齊 52 張撲克牌' },
     { id: 'solo_sudoku_ace',   icon: '🔢', name: '數獨神算',     desc: '成功破解一局經典數獨' },
     { id: 'solo_2048_ace',     icon: '🧊', name: '2048 寶石王',  desc: '2048 寶石方塊成功合成 2048 方塊' },
-    { id: 'solo_klotski_ace',  icon: '🧩', name: '華容道智聖',   desc: '完成滑塊拼圖或助曹操逃出華容道' }
+    { id: 'solo_klotski_ace',  icon: '🧩', name: '華容道智聖',   desc: '完成滑塊拼圖或助曹操逃出華容道' },
+    { id: 'hk_tycoon_win',     icon: '🏙️', name: '維港地產大亨', desc: '香港地產小富翁勝出成為全港首富' },
+    { id: 'nono_artist',       icon: '🖼️', name: '像素繪圖師',   desc: '成功解開一幅數織繪圖彩繪作品' },
+    { id: 'peg_grandmaster',   icon: '💎', name: '獨立鑽石宗師', desc: '孔明棋通關至只剩最後 1 粒寶石' },
+    { id: 'memory_combo_ace',  icon: '🃏', name: '記憶閃電俠',   desc: '親子記憶翻牌對決勝出或達成連配 Combo' }
   ];
 
   const GAME_TIPS = {
+    hkmonopoly:      '擲骰子遊走 20 格香港地標！買地、升級起 3 層立體小樓、搭港鐵快線過海，支援「20 回合總資產最高」與「破產淘汰賽」兩種模式！',
+    nonogram:        '根據左邊與上方嘅數字線索填滿方格！可一鍵切換「⬛ 填色／❌ 標叉」兼支援滑動連填，完成整幅畫即揭曉彩色像素插畫！',
+    pegsolitaire:    '點擊寶石再點發光空位，隔 1 粒水平或垂直跳吃！終極目標係剩低最後 1 粒寶石居中獲得「👑 傳奇宗師」評級！',
+    memorymatch:     '翻開兩張相同圖案即可得分並觸發連配 Combo 加分！上方可切換 4 套主題（動物／香港點心／交通／太空）及 1–4 人／AI 模式！',
     solomine:        '點擊安全格掘開，可按下方切換「⛏️ 掘開／🚩 插旗」或長按直接插旗！點已翻開嘅數字可一鍵展開周圍，點頂部「📡 聯機」可出同題 QR Code 比拼！',
     solitaire:       '點一下翻開嘅牌就會自動飛去最佳位置！全部翻開後可按「✨ 一鍵自動收牌」睇經典紙牌彈跳慶祝動畫！',
     sudoku:          '點擊空格再點下方數字填入，支援「✏️ 鉛筆筆記」紀錄候選數、即時衝突紅框提醒與 💡 邏輯講解提示！',
@@ -243,6 +258,8 @@
     chessPieceStyle: '3d',
     voiceEnabled: true,
     turnTimeLimitSec: 0,
+    tabletopMode: false,
+    eyeCareMinutes: 20,
     tipsDismissed: {},
     tipsGlobalOff: false,
     visitedGames: ['jungle'],
@@ -373,7 +390,13 @@
     cover_solitaire:       'assets/cover_solitaire.webp',
     cover_sudoku:          'assets/cover_sudoku.webp',
     cover_game2048:        'assets/cover_game2048.webp',
-    cover_klotski:         'assets/cover_klotski.webp'
+    cover_klotski:         'assets/cover_klotski.webp',
+    // v5.0.0 4 New Flagship Game Covers & HK Monopoly Victoria Harbour Board Art
+    board_hkmonopoly:      'assets/board_hkmonopoly.webp',
+    cover_hkmonopoly:      'assets/cover_hkmonopoly.webp',
+    cover_nonogram:        'assets/cover_nonogram.webp',
+    cover_pegsolitaire:    'assets/cover_pegsolitaire.webp',
+    cover_memorymatch:     'assets/cover_memorymatch.webp'
   }, window.__FCS_INLINE_ASSETS__ || {});
 
   const loadedImages = {};
