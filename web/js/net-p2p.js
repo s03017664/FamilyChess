@@ -1,22 +1,142 @@
 /* ============================================================================
- * 親子棋館 v3.3.0 — Universal Multi-Device QR Code WebRTC P2P Engine (2–5 Phones)
- * Star-Topology Host + up to 4 Guests (PeerJS WebRTC + Local BroadcastChannel Bridge)
- * APK ↔ GitHub Pages Web seamless interop, ZERO external CDN!
- * Features: Multi-seat roster, private per-seat delivery, broadcast relay,
- * auto-reconnect & Host-lost detection.
+ * 親子棋館 v5.0.1 — Dual-Transport Cross-Device Real-Time Engine (2–5 Phones)
+ * Primary:  Zero-Dependency Native MQTT 3.1.1 over TLS WebSocket (WSS)
+ *           with Multi-Broker Failover (EMQX -> HiveMQ -> Mosquitto)
+ *           Works across Android APK WebView (file://) <-> iOS/Android Web,
+ *           different Wi-Fi / 4G / 5G / Carrier NAT with ZERO external CDN!
+ * Secondary: Local PeerJS WebRTC DataChannel with Public Google/Cloudflare STUN
+ * Fallback:  Same-Browser BroadcastChannel (honestly marked offline-only)
  * ============================================================================ */
 (function (FCS) {
   'use strict';
 
   const PROD_BASE_URL = 'https://s03017664.github.io/FamilyChess/';
-  const PEER_PREFIX = 'fc33_room_';
+  const PEER_PREFIX = 'fc501_room_';
+  const TOPIC_PREFIX = 'familychess/v501/room/';
   const MAX_DEVICES = 5;
 
+  const WSS_BROKERS = [
+    { name: 'EMQX',      url: 'wss://broker.emqx.io:8084/mqtt' },
+    { name: 'HiveMQ',    url: 'wss://broker.hivemq.com:8884/mqtt' },
+    { name: 'Mosquitto', url: 'wss://test.mosquitto.org:8081/mqtt' }
+  ];
+
+  const WEBRTC_ICE_CONFIG = {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'stun:stun2.l.google.com:19302' },
+      { urls: 'stun:stun.cloudflare.com:3478' }
+    ]
+  };
+
+  /* ==================== ZERO-DEPENDENCY MQTT 3.1.1 OVER WSS ==================== */
+  const textEnc = new TextEncoder();
+  const textDec = new TextDecoder();
+
+  function mqttEncodeStr(str) {
+    const bytes = textEnc.encode(str);
+    return [bytes.length >> 8, bytes.length & 0xff, ...bytes];
+  }
+  function mqttEncodeRemLen(len) {
+    const out = [];
+    do {
+      let digit = len % 128;
+      len = Math.floor(len / 128);
+      if (len > 0) digit |= 0x80;
+      out.push(digit);
+    } while (len > 0);
+    return out;
+  }
+  function mqttBuildConnect(clientId, keepAliveSec = 25) {
+    const vh = [0x00, 0x04, 0x4d, 0x51, 0x54, 0x54, 0x04, 0x02, (keepAliveSec >> 8) & 0xff, keepAliveSec & 0xff];
+    const pl = mqttEncodeStr(clientId);
+    return new Uint8Array([0x10, ...mqttEncodeRemLen(vh.length + pl.length), ...vh, ...pl]);
+  }
+  function mqttBuildSubscribe(packetId, topic) {
+    const vh = [(packetId >> 8) & 0xff, packetId & 0xff];
+    const pl = [...mqttEncodeStr(topic), 0x00]; // QoS 0
+    return new Uint8Array([0x82, ...mqttEncodeRemLen(vh.length + pl.length), ...vh, ...pl]);
+  }
+  function mqttBuildPublish(topic, payloadStr) {
+    const vh = mqttEncodeStr(topic);
+    const pl = textEnc.encode(payloadStr);
+    const remLen = mqttEncodeRemLen(vh.length + pl.length);
+    const out = new Uint8Array(1 + remLen.length + vh.length + pl.length);
+    let o = 0;
+    out[o++] = 0x30; // PUBLISH QoS 0
+    for (let i = 0; i < remLen.length; i++) out[o++] = remLen[i];
+    for (let i = 0; i < vh.length; i++) out[o++] = vh[i];
+    out.set(pl, o);
+    return out;
+  }
+  const MQTT_PINGREQ = new Uint8Array([0xc0, 0x00]);
+  const MQTT_DISCONNECT = new Uint8Array([0xe0, 0x00]);
+
+  function mqttParsePackets(buf) {
+    const packets = [];
+    let offset = 0;
+    while (offset + 2 <= buf.length) {
+      const header = buf[offset];
+      const type = header >> 4;
+      const flags = header & 0x0f;
+      let multiplier = 1, remLen = 0, idx = offset + 1, byte = 0;
+      let validLen = false;
+      do {
+        if (idx >= buf.length) break;
+        byte = buf[idx++];
+        remLen += (byte & 127) * multiplier;
+        multiplier *= 128;
+        if ((byte & 128) === 0) { validLen = true; break; }
+      } while (multiplier <= 128 * 128 * 128);
+      if (!validLen || idx + remLen > buf.length) break;
+
+      const body = buf.subarray(idx, idx + remLen);
+      if (type === 2) {
+        // CONNACK
+        packets.push({ type: 'connack', rc: body.length >= 2 ? body[1] : 1 });
+      } else if (type === 9) {
+        // SUBACK
+        packets.push({ type: 'suback' });
+      } else if (type === 3) {
+        // PUBLISH
+        if (body.length >= 2) {
+          const tLen = (body[0] << 8) | body[1];
+          const qos = (flags >> 1) & 0x03;
+          const pStart = 2 + tLen + (qos > 0 ? 2 : 0);
+          if (pStart <= body.length) {
+            const topic = textDec.decode(body.subarray(2, 2 + tLen));
+            const payload = textDec.decode(body.subarray(pStart));
+            packets.push({ type: 'publish', topic, payload });
+          }
+        }
+      } else if (type === 13) {
+        packets.push({ type: 'pingresp' });
+      }
+      offset = idx + remLen;
+    }
+    return { packets, consumed: offset };
+  }
+
+  /* ==================== ENGINE STATE ==================== */
+  let ws = null;
+  let wsReady = false;
+  let wsBrokerName = '';
+  let wsBrokerIdx = 0;
+  let wsPingTimer = null;
+  let wsConnectTimer = null;
+  let wsRxBuf = new Uint8Array(0);
+  let wsSessionToken = 0;
+
   let peer = null;
+  let peerReady = false;
   let hostConn = null;          // Guest -> Host DataConnection
   const guestConns = new Map(); // Host -> Map<peerId, DataConnection>
   let bc = null;
-  let transport = null;         // 'webrtc' | 'bc' | null
+
+  let cloudReady = false;       // TRUE only when WSS SUBACK or PeerJS cloud open!
+  let cloudFailed = false;      // TRUE when all cloud brokers failed (truly offline)
+  let transport = null;         // 'wss' | 'webrtc' | 'bc' | null
   let role = null;              // 'host' | 'guest' | null
   let myPeerId = '';
   let mySeat = 0;               // Host = 0, Guest = 1..4
@@ -25,6 +145,8 @@
   let status = 'idle';          // 'idle' | 'hosting' | 'joining' | 'connected' | 'reconnecting' | 'host_lost' | 'disconnected'
   let roster = [];              // [{ peerId, seatIdx, name, avatar, connected }]
   let reconnectTimer = null;
+  let joinRetryTimer = null;
+  let joinRetryCount = 0;
   let reconnectAttempts = 0;
 
   const seenIds = new Set();
@@ -35,7 +157,7 @@
   function myProfile() {
     const p1 = (FCS.getProfiles && FCS.getProfiles().p1) || { name: '玩家', avatar: '🦊' };
     return {
-      name: (p1.name && !/^玩家1?$/.test(p1.name)) ? p1.name : (role === 'host' ? '房主' : `訪客${mySeat || ''}`),
+      name: (p1.name && !/^玩家[1一]?$/.test(p1.name)) ? p1.name : (role === 'host' ? '房主' : `訪客${mySeat || ''}`),
       avatar: p1.avatar || (role === 'host' ? '🦊' : '🐼')
     };
   }
@@ -95,14 +217,31 @@
     }
   }
 
+  function stopWss() {
+    wsSessionToken++;
+    if (wsPingTimer) { clearInterval(wsPingTimer); wsPingTimer = null; }
+    if (wsConnectTimer) { clearTimeout(wsConnectTimer); wsConnectTimer = null; }
+    if (ws) {
+      try { if (ws.readyState === WebSocket.OPEN) ws.send(MQTT_DISCONNECT); } catch (_) {}
+      try { ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null; ws.close(); } catch (_) {}
+    }
+    ws = null;
+    wsReady = false;
+    wsRxBuf = new Uint8Array(0);
+  }
+
   function cleanupTransports(keepMeta = false) {
     if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    if (joinRetryTimer) { clearInterval(joinRetryTimer); joinRetryTimer = null; }
+    joinRetryCount = 0;
+    stopWss();
     try { if (hostConn) hostConn.close(); } catch (_) {}
     guestConns.forEach(c => { try { c.close(); } catch (_) {} });
     guestConns.clear();
     try { if (peer) peer.destroy(); } catch (_) {}
     try { if (bc) bc.close(); } catch (_) {}
-    hostConn = null; peer = null; bc = null; transport = null;
+    hostConn = null; peer = null; peerReady = false; bc = null;
+    cloudReady = false; cloudFailed = false; transport = null;
     if (!keepMeta) {
       role = null; roomCode = ''; roomGame = ''; myPeerId = ''; mySeat = 0;
       reconnectAttempts = 0; roster = [];
@@ -126,25 +265,179 @@
   }
 
   function rawDeliver(pkt) {
+    let sent = false;
+    // 1. Primary: MQTT over WSS room topic (cross-phone, Wi-Fi <-> 5G, APK <-> Web)
+    if (ws && wsReady && ws.readyState === WebSocket.OPEN && roomCode) {
+      try {
+        ws.send(mqttBuildPublish(TOPIC_PREFIX + roomCode, JSON.stringify(pkt)));
+        sent = true;
+      } catch (_) {}
+    }
+    // 2. Secondary: WebRTC DataChannel
     if (role === 'host') {
       if (pkt.target) {
         const c = guestConns.get(pkt.target);
-        if (c && c.open) { try { c.send(pkt); } catch (_) {} }
+        if (c && c.open) { try { c.send(pkt); sent = true; } catch (_) {} }
       } else {
-        guestConns.forEach(c => { if (c && c.open) { try { c.send(pkt); } catch (_) {} } });
+        guestConns.forEach(c => { if (c && c.open) { try { c.send(pkt); sent = true; } catch (_) {} } });
       }
-      if (bc) { try { bc.postMessage(pkt); } catch (_) {} }
-      return true;
-    }
-    if (role === 'guest') {
-      let sent = false;
+    } else if (role === 'guest') {
       if (hostConn && hostConn.open) { try { hostConn.send(pkt); sent = true; } catch (_) {} }
-      if (bc) { try { bc.postMessage(pkt); sent = true; } catch (_) {} }
-      return sent;
     }
-    return false;
+    // 3. Local same-browser fallback
+    if (bc) { try { bc.postMessage(pkt); sent = true; } catch (_) {} }
+    return sent;
   }
 
+  /* ==================== MQTT WSS CONNECTION & FAILOVER ==================== */
+  function connectWssCloud(code, brokerStartIdx = 0) {
+    stopWss();
+    if (typeof WebSocket === 'undefined') {
+      onAllCloudFailed();
+      return;
+    }
+    wsBrokerIdx = brokerStartIdx;
+    const token = wsSessionToken;
+    const broker = WSS_BROKERS[wsBrokerIdx];
+    if (!broker) {
+      onAllCloudFailed();
+      return;
+    }
+    wsBrokerName = broker.name;
+
+    try {
+      ws = new WebSocket(broker.url, ['mqtt']);
+      ws.binaryType = 'arraybuffer';
+    } catch (_) {
+      connectWssCloud(code, wsBrokerIdx + 1);
+      return;
+    }
+
+    wsConnectTimer = setTimeout(() => {
+      if (token !== wsSessionToken || wsReady) return;
+      connectWssCloud(code, wsBrokerIdx + 1);
+    }, 5500);
+
+    ws.onopen = () => {
+      if (token !== wsSessionToken) return;
+      const cid = `fc5_${(myPeerId || 'u').slice(-8)}_${Math.random().toString(36).slice(2, 6)}`;
+      try { ws.send(mqttBuildConnect(cid, 25)); } catch (_) {}
+    };
+
+    ws.onmessage = (ev) => {
+      if (token !== wsSessionToken) return;
+      const chunk = new Uint8Array(ev.data);
+      const merged = new Uint8Array(wsRxBuf.length + chunk.length);
+      merged.set(wsRxBuf, 0);
+      merged.set(chunk, wsRxBuf.length);
+      const parsed = mqttParsePackets(merged);
+      wsRxBuf = merged.subarray(parsed.consumed);
+
+      parsed.packets.forEach(p => {
+        if (p.type === 'connack') {
+          if (p.rc === 0) {
+            try { ws.send(mqttBuildSubscribe(1, TOPIC_PREFIX + code)); } catch (_) {}
+          } else {
+            connectWssCloud(code, wsBrokerIdx + 1);
+          }
+        } else if (p.type === 'suback') {
+          if (wsConnectTimer) { clearTimeout(wsConnectTimer); wsConnectTimer = null; }
+          wsReady = true;
+          cloudReady = true;
+          cloudFailed = false;
+          transport = 'wss';
+          reconnectAttempts = 0;
+
+          if (wsPingTimer) clearInterval(wsPingTimer);
+          wsPingTimer = setInterval(() => {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+              try { ws.send(MQTT_PINGREQ); } catch (_) {}
+            }
+          }, 20000);
+
+          onCloudChannelReady();
+        } else if (p.type === 'publish') {
+          try {
+            const obj = JSON.parse(p.payload);
+            dispatchIncoming(obj, null);
+          } catch (_) {}
+        }
+      });
+    };
+
+    ws.onerror = () => {
+      if (token !== wsSessionToken) return;
+      if (!wsReady) {
+        connectWssCloud(code, wsBrokerIdx + 1);
+      }
+    };
+
+    ws.onclose = () => {
+      if (token !== wsSessionToken) return;
+      const wasReady = wsReady;
+      wsReady = false;
+      if (wsPingTimer) { clearInterval(wsPingTimer); wsPingTimer = null; }
+      if (!wasReady) {
+        connectWssCloud(code, wsBrokerIdx + 1);
+      } else if (status !== 'idle' && roomCode) {
+        // Unexpected drop after being connected — auto-reconnect!
+        attemptReconnect();
+      }
+    };
+  }
+
+  function onCloudChannelReady() {
+    if (role === 'host') {
+      const cnt = roster.filter(r => r.connected).length;
+      if (cnt > 1) {
+        setStatus('connected', `🟢 已連線（${cnt}/${MAX_DEVICES} 人 · 雲端 ${wsBrokerName || 'WebRTC'}）`);
+        hostBroadcastRoster();
+      } else {
+        setStatus('hosting', `🟢 房間 ${roomCode}（跨手機聯機已就緒，等待掃碼）`);
+      }
+    } else if (role === 'guest') {
+      if (status === 'joining' || status === 'reconnecting') {
+        setStatus('joining', `🟢 雲端已連通，正在進入房間 ${roomCode}…`);
+        sendGuestJoinWithRetry();
+      }
+    }
+  }
+
+  function sendGuestJoinWithRetry() {
+    if (joinRetryTimer) { clearInterval(joinRetryTimer); joinRetryTimer = null; }
+    joinRetryCount = 0;
+    const fire = () => {
+      if (role !== 'guest' || status === 'connected' || status === 'idle') {
+        if (joinRetryTimer) { clearInterval(joinRetryTimer); joinRetryTimer = null; }
+        return;
+      }
+      joinRetryCount++;
+      const prof = myProfile();
+      rawDeliver(makePacket('__join_req', { name: prof.name, avatar: prof.avatar }));
+      if (joinRetryCount >= 6) {
+        clearInterval(joinRetryTimer);
+        joinRetryTimer = null;
+        if (status === 'joining') {
+          setStatus('disconnected', `找不到房間 ${roomCode}（房主可能未開房或已關閉），請核對房號後重試`);
+        }
+      }
+    };
+    fire();
+    joinRetryTimer = setInterval(fire, 1800);
+  }
+
+  function onAllCloudFailed() {
+    if (peerReady) return; // WebRTC cloud is still alive!
+    cloudReady = false;
+    cloudFailed = true;
+    if (role === 'host' && status === 'hosting') {
+      setStatus('hosting', `🟠 無網絡，僅限本機單頁測試（無法跨手機）`);
+    } else if (role === 'guest' && status === 'joining') {
+      setStatus('disconnected', `🟠 無法連接雲端伺服器（請檢查手機網絡後按「重連」）`);
+    }
+  }
+
+  /* ==================== ROSTER & MESSAGE DISPATCH ==================== */
   function hostAssignGuest(peerId, info) {
     let existing = roster.find(r => r.peerId === peerId);
     if (existing) {
@@ -158,7 +451,7 @@
     for (let s = 1; s < MAX_DEVICES; s++) {
       if (!usedSeats.has(s)) { seatIdx = s; break; }
     }
-    if (seatIdx === -1) return null; // Room full (5 devices)
+    if (seatIdx === -1) return null;
     const entry = {
       peerId,
       seatIdx,
@@ -187,13 +480,13 @@
     if (pkt.id) {
       if (seenIds.has(pkt.id)) return;
       seenIds.add(pkt.id);
-      if (seenIds.size > 600) {
+      if (seenIds.size > 800) {
         const first = seenIds.values().next().value;
         seenIds.delete(first);
       }
     }
 
-    // Host-side handshake & relay
+    // Host-side handshake & WebRTC relay (WSS already delivers to all room subscribers!)
     if (role === 'host') {
       if (pkt.type === '__join_req') {
         if (sourceConn) guestConns.set(pkt.from, sourceConn);
@@ -202,12 +495,9 @@
           rawDeliver(makePacket('__room_full', {}, pkt.from));
           return;
         }
-        if (status !== 'connected') {
-          reconnectAttempts = 0;
-          setStatus('connected', `已連上 ${roster.filter(r => r.connected).length} 部裝置`);
-        } else {
-          setStatus('connected', `房間共 ${roster.filter(r => r.connected).length} 部裝置連線中`);
-        }
+        const total = roster.filter(r => r.connected).length;
+        reconnectAttempts = 0;
+        setStatus('connected', `🟢 已連線（${total}/${MAX_DEVICES} 人）`);
         rawDeliver(makePacket('__join_ack', {
           seatIdx: assigned.seatIdx,
           game: roomGame || FCS.currentGame,
@@ -223,13 +513,18 @@
         guestConns.delete(pkt.from);
         hostBroadcastRoster();
         const activeGuests = roster.filter(r => r.seatIdx > 0 && r.connected).length;
-        if (activeGuests === 0) setStatus('hosting', `等待其他玩家掃碼加入 ${roomCode}…`);
-        else setStatus('connected', `尚有 ${activeGuests + 1} 部裝置連線中`);
+        if (activeGuests === 0) {
+          setStatus('hosting', cloudReady
+            ? `🟢 房間 ${roomCode}（跨手機聯機已就緒，等待掃碼）`
+            : `🟠 無網絡，僅限本機單頁測試（無法跨手機）`);
+        } else {
+          setStatus('connected', `🟢 已連線（${activeGuests + 1}/${MAX_DEVICES} 人）`);
+        }
         msgListeners.forEach(fn => { try { fn('__peer_left', { peerId: pkt.from, seatIdx: g ? g.seatIdx : -1 }, pkt); } catch (_) {} });
         return;
       }
-      // Relay broadcast messages from one Guest to all other Guests!
-      if (pkt.relay) {
+      // Relay WebRTC broadcast messages from one Guest to other WebRTC Guests
+      if (pkt.relay && sourceConn) {
         guestConns.forEach((c, pid) => {
           if (pid !== pkt.from && c && c.open) { try { c.send(pkt); } catch (_) {} }
         });
@@ -239,12 +534,14 @@
     // Guest-side handshake & roster sync
     if (role === 'guest') {
       if (pkt.type === '__join_ack') {
+        if (joinRetryTimer) { clearInterval(joinRetryTimer); joinRetryTimer = null; }
         mySeat = pkt.payload.seatIdx || 1;
         if (pkt.payload.game) roomGame = pkt.payload.game;
         if (Array.isArray(pkt.payload.roster)) roster = pkt.payload.roster;
+        const total = Math.max(2, roster.filter(r => r.connected).length);
         reconnectAttempts = 0;
         emitRoster();
-        setStatus('connected', `已連入房間 ${roomCode}（${mySeat + 1}號位）`);
+        setStatus('connected', `🟢 已連線（${total}/${MAX_DEVICES} 人 · 你係 ${mySeat + 1}號位）`);
         msgListeners.forEach(fn => { try { fn('__connected_as_guest', { seatIdx: mySeat, game: roomGame, roster: roster.slice() }, pkt); } catch (_) {} });
         return;
       }
@@ -255,6 +552,7 @@
         return;
       }
       if (pkt.type === '__room_full') {
+        if (joinRetryTimer) { clearInterval(joinRetryTimer); joinRetryTimer = null; }
         setStatus('disconnected', '房間人數已滿（上限 5 部裝置）');
         return;
       }
@@ -268,10 +566,11 @@
     msgListeners.forEach(fn => { try { fn(pkt.type, pkt.payload || {}, pkt); } catch (_) {} });
   }
 
+  /* ==================== SECONDARY TRANSPORTS (WEBRTC & LOCAL BC) ==================== */
   function attachBroadcastChannel(code) {
     if (typeof BroadcastChannel === 'undefined') return;
     try {
-      bc = new BroadcastChannel(`fc33_bc_${code}`);
+      bc = new BroadcastChannel(`fc501_bc_${code}`);
       bc.onmessage = (ev) => {
         const d = ev.data;
         if (!d || typeof d !== 'object') return;
@@ -282,9 +581,7 @@
   }
 
   function bindGuestConnectionOnHost(c) {
-    c.on('open', () => {
-      transport = 'webrtc';
-    });
+    c.on('open', () => { if (!wsReady) transport = 'webrtc'; });
     c.on('data', (data) => {
       if (typeof data === 'string') { try { data = JSON.parse(data); } catch (_) { return; } }
       dispatchIncoming(data, c);
@@ -292,14 +589,7 @@
     const onDrop = () => {
       let droppedPid = null;
       guestConns.forEach((connObj, pid) => { if (connObj === c) droppedPid = pid; });
-      if (droppedPid) {
-        guestConns.delete(droppedPid);
-        const g = roster.find(r => r.peerId === droppedPid);
-        if (g) g.connected = false;
-        hostBroadcastRoster();
-        const activeGuests = roster.filter(r => r.seatIdx > 0 && r.connected).length;
-        if (activeGuests === 0 && status === 'connected') setStatus('hosting', `等待玩家重新連入房間 ${roomCode}…`);
-      }
+      if (droppedPid) guestConns.delete(droppedPid);
     };
     c.on('close', onDrop);
     c.on('error', onDrop);
@@ -308,42 +598,37 @@
   function bindHostConnectionOnGuest(c) {
     hostConn = c;
     c.on('open', () => {
-      transport = 'webrtc';
-      reconnectAttempts = 0;
-      const prof = myProfile();
-      rawDeliver(makePacket('__join_req', { name: prof.name, avatar: prof.avatar }));
+      if (!wsReady) transport = 'webrtc';
+      if (status !== 'connected') {
+        const prof = myProfile();
+        rawDeliver(makePacket('__join_req', { name: prof.name, avatar: prof.avatar }));
+      }
     });
     c.on('data', (data) => {
       if (typeof data === 'string') { try { data = JSON.parse(data); } catch (_) { return; } }
       dispatchIncoming(data, null);
-    });
-    c.on('close', () => {
-      if (transport === 'webrtc' && status === 'connected') attemptReconnect();
-    });
-    c.on('error', () => {
-      if (transport === 'webrtc' && status === 'connected') attemptReconnect();
     });
   }
 
   function attemptReconnect() {
     if (status === 'idle' || !roomCode) return;
     reconnectAttempts++;
-    if (reconnectAttempts > 3) {
+    if (reconnectAttempts > 4) {
+      cloudReady = false;
+      cloudFailed = true;
       setStatus(role === 'guest' ? 'host_lost' : 'disconnected',
-        role === 'guest' ? '⚠️ 與房主失去連線（房主可能已掉線），可按「重新連線」' : '連線中斷，請按「重新連線」');
+        '🔴 雲端連線中斷，請檢查手機網絡後按「重連」');
       return;
     }
-    setStatus('reconnecting', `斷線自動重連中 (${reconnectAttempts}/3)…`);
+    setStatus('reconnecting', `🟡 網絡波動，自動重連雲端通道 (${reconnectAttempts}/4)…`);
     if (reconnectTimer) clearTimeout(reconnectTimer);
     reconnectTimer = setTimeout(() => {
-      if (role === 'guest' && peer && !peer.destroyed) {
-        try { bindHostConnectionOnGuest(peer.connect(PEER_PREFIX + roomCode, { reliable: true })); } catch (_) {}
-      } else if (role === 'host' && peer && !peer.destroyed) {
-        try { peer.reconnect(); } catch (_) {}
-      }
-    }, 1800);
+      if (status === 'idle' || !roomCode) return;
+      connectWssCloud(roomCode, 0);
+    }, 1500);
   }
 
+  /* ==================== PUBLIC HOST / JOIN API ==================== */
   function hostRoom(gameKey) {
     cleanupTransports(false);
     role = 'host';
@@ -354,27 +639,26 @@
     const prof = myProfile();
     roster = [{ peerId: 'host', seatIdx: 0, name: prof.name, avatar: prof.avatar, connected: true }];
     emitRoster();
-    setStatus('hosting', `房間 ${roomCode} 已開啟，掃碼即連（支援 2–5 部手機）`);
+    setStatus('hosting', `🟡 正在連接雲端聯機通道（房間 ${roomCode}）…`);
 
     attachBroadcastChannel(roomCode);
+    connectWssCloud(roomCode, 0);
 
+    // Parallel PeerJS WebRTC with Google/Cloudflare STUN
     if (typeof window.Peer === 'function') {
       try {
-        peer = new window.Peer(PEER_PREFIX + roomCode, { debug: 0 });
+        peer = new window.Peer(PEER_PREFIX + roomCode, { debug: 0, config: WEBRTC_ICE_CONFIG });
         peer.on('open', () => {
-          if (status === 'hosting') setStatus('hosting', `房間 ${roomCode} 已就緒，掃 QR Code 即連！`);
-        });
-        peer.on('connection', (incoming) => {
-          bindGuestConnectionOnHost(incoming);
-        });
-        peer.on('error', (err) => {
-          if (err && err.type === 'unavailable-id') {
-            roomCode = genRoomCode();
-            hostRoom(roomGame);
-            return;
+          peerReady = true;
+          if (!cloudReady) {
+            cloudReady = true;
+            cloudFailed = false;
+            transport = 'webrtc';
+            onCloudChannelReady();
           }
-          if (status === 'hosting') setStatus('hosting', `房間 ${roomCode}（本地／離線通道就緒）`);
         });
+        peer.on('connection', (incoming) => bindGuestConnectionOnHost(incoming));
+        peer.on('error', () => { peerReady = false; });
       } catch (_) {}
     }
     return roomCode;
@@ -389,32 +673,29 @@
     mySeat = 1;
     roomCode = clean;
     roomGame = targetGame || FCS.currentGame;
-    setStatus('joining', `正在連入房間 ${roomCode}…`);
+    setStatus('joining', `🟡 正在連接雲端通道並連入房間 ${roomCode}…`);
 
     attachBroadcastChannel(roomCode);
     const prof = myProfile();
     if (bc) {
       setTimeout(() => {
-        if (bc && (status === 'joining' || status === 'reconnecting')) {
+        if (bc && status === 'joining' && !cloudReady) {
           rawDeliver(makePacket('__join_req', { name: prof.name, avatar: prof.avatar }));
         }
-      }, 120);
+      }, 180);
     }
+
+    connectWssCloud(roomCode, 0);
 
     if (typeof window.Peer === 'function') {
       try {
-        peer = new window.Peer(undefined, { debug: 0 });
+        peer = new window.Peer(undefined, { debug: 0, config: WEBRTC_ICE_CONFIG });
         peer.on('open', () => {
-          if (transport === 'bc' && status === 'connected') return;
-          try {
-            bindHostConnectionOnGuest(peer.connect(PEER_PREFIX + roomCode, { reliable: true }));
-          } catch (_) {}
+          peerReady = true;
+          if (status === 'connected') return;
+          try { bindHostConnectionOnGuest(peer.connect(PEER_PREFIX + roomCode, { reliable: true })); } catch (_) {}
         });
-        peer.on('error', () => {
-          if (status === 'joining' && transport !== 'bc') {
-            setStatus('disconnected', `找不到房間 ${roomCode}，請核對房號或網絡`);
-          }
-        });
+        peer.on('error', () => { peerReady = false; });
       } catch (_) {}
     }
     return true;
@@ -444,13 +725,18 @@
       rawDeliver(makePacket('__bye', {}));
     }
     cleanupTransports(false);
-    setStatus('idle', '已退出多機聯機');
+    setStatus('idle', '未連線（單機離線對戰 AI 正常運作中）');
   }
 
   function manualReconnect() {
     if (!roomCode || !role) return;
-    if (role === 'host') hostRoom(roomGame);
-    else joinRoom(roomCode, roomGame);
+    reconnectAttempts = 0;
+    if (role === 'host') {
+      setStatus('hosting', `🟡 正在重新連接雲端通道（房間 ${roomCode}）…`);
+      connectWssCloud(roomCode, 0);
+    } else {
+      joinRoom(roomCode, roomGame);
+    }
   }
 
   function checkUrlAutoJoin() {
@@ -475,6 +761,8 @@
     PROD_BASE_URL,
     MAX_DEVICES,
     isActive: () => status === 'connected',
+    isCloudReady: () => cloudReady,
+    isCloudFailed: () => cloudFailed,
     isHost: () => role === 'host',
     getRole: () => role,
     getMyPeerId: () => myPeerId,
@@ -487,6 +775,7 @@
     getConnectedCount: () => roster.filter(r => r.connected).length,
     getPeerInfo,
     getTransport: () => transport,
+    getBrokerName: () => wsBrokerName,
     getInviteUrl,
     getLocalTestUrl,
     renderQrToCanvas,

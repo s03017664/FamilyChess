@@ -11,9 +11,9 @@ android {
         applicationId = "com.s03017664.familychess"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "5.0.0"
-        setProperty("archivesBaseName", "FamilyChess-v5.0.0")
+        versionCode = 13
+        versionName = "5.0.1"
+        setProperty("archivesBaseName", "FamilyChess-v5.0.1")
     }
 
     signingConfigs {

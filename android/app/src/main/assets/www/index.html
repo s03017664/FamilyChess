@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="親子棋館 v5.0.0" />
+  <meta name="apple-mobile-web-app-title" content="親子棋館 v5.0.1" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#24160e" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <title>親子棋館 v5.0.0 — 三十一合一旗艦主機級棋館＋茶几面對面＋護眼鎖＋每週任務</title>
+  <title>親子棋館 v5.0.1 — 三十一合一旗艦主機級棋館＋跨手機雲端即時聯機</title>
   <link rel="stylesheet" href="css/theme.css" />
 </head>
 <body data-theme="warm-wood">
@@ -32,7 +32,7 @@
           📡 <span class="lobby-btn-label">聯機</span>
         </button>
         <div class="brand-info">
-          <h1 class="brand-title">親子棋館 <span class="ver-tag">v5.0.0</span></h1>
+          <h1 class="brand-title">親子棋館 <span class="ver-tag">v5.0.1</span></h1>
           <p class="brand-sub" id="gameSubtitle">鬥獸棋 · 手繪叢林動物對決</p>
         </div>
       </div>
@@ -372,7 +372,7 @@
   <div id="lobbyModal" class="modal-backdrop">
     <div class="modal-box lobby-box">
       <div class="modal-head">
-        <h3 class="modal-title">🏠 親子棋館大廳（三十一合一 · v5.0.0 旗艦版）</h3>
+        <h3 class="modal-title">🏠 親子棋館大廳（三十一合一 · v5.0.1 旗艦版）</h3>
         <button id="btnCloseLobby" type="button" class="modal-close">✕</button>
       </div>
       <div class="lobby-top-actions">
@@ -787,6 +787,7 @@
             請對方用手機相機掃描上方 QR Code<br/>（免裝 App 直接喺瀏覽器連入房間，最多支援 5 部機）
           </div>
           <div class="modal-btn-row" style="width:100%;margin-top:6px;">
+            <button id="btnP2PHostRetry" type="button" class="modal-btn teal hidden">🔌 重新連線</button>
             <button id="btnP2PCopyUrl" type="button" class="modal-btn blue">📋 複製邀請連結</button>
             <button id="btnP2PCancelHost" type="button" class="modal-btn secondary">取消開房</button>
           </div>

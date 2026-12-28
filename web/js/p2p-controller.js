@@ -192,16 +192,27 @@
     const hostV = document.getElementById('p2pHostView');
     const connV = document.getElementById('p2pConnectedView');
     const recBtn = document.getElementById('btnP2PReconnect');
+    const hostRecBtn = document.getElementById('btnP2PHostRetry');
     const topBtn = document.getElementById('btnTopP2P');
 
-    if (dot) dot.className = `p2p-dot dot-${st}`;
+    const cloudOk = FCS.net.isCloudReady && FCS.net.isCloudReady();
+    const cloudFail = FCS.net.isCloudFailed && FCS.net.isCloudFailed();
+    if (dot) {
+      if (st === 'hosting' && cloudOk) dot.className = 'p2p-dot dot-connected';
+      else if (st === 'hosting' && cloudFail) dot.className = 'p2p-dot dot-disconnected';
+      else dot.className = `p2p-dot dot-${st}`;
+    }
     const cnt = FCS.net.getConnectedCount();
     const defaultLabels = {
       idle: '未連線（單機離線對戰 AI 正常運作中）',
-      hosting: `等待朋友掃碼或輸入房號 ${FCS.net.getRoomCode()}…`,
-      joining: `正在連入房間 ${FCS.net.getRoomCode()}…`,
-      connected: `🟢 已連線房間 ${FCS.net.getRoomCode()}（共 ${cnt} 部機 · 你係 ${FCS.net.getMySeat() + 1}號位）`,
-      reconnecting: '🟡 網絡斷線，正在自動重連…',
+      hosting: cloudOk
+        ? `🟢 房間 ${FCS.net.getRoomCode()}（跨手機聯機已就緒，等待掃碼）`
+        : (cloudFail
+          ? '🟠 無網絡，僅限本機單頁測試（無法跨手機）'
+          : `🟡 正在連接雲端聯機通道（房間 ${FCS.net.getRoomCode()}）…`),
+      joining: `🟡 正在連接雲端通道並連入房間 ${FCS.net.getRoomCode()}…`,
+      connected: `🟢 已連線（${cnt}/${FCS.net.MAX_DEVICES} 人 · 你係 ${FCS.net.getMySeat() + 1}號位）`,
+      reconnecting: '🟡 網絡斷線，正在自動重連雲端通道…',
       host_lost: '🔴 房主已掉線或離開房間，可按「重連」或重新開房',
       disconnected: '🔴 已與房間斷線，請按「重連」'
     };
@@ -211,6 +222,7 @@
     if (hostV) hostV.classList.toggle('hidden', st !== 'hosting');
     if (connV) connV.classList.toggle('hidden', st !== 'connected' && st !== 'reconnecting' && st !== 'disconnected' && st !== 'host_lost');
     if (recBtn) recBtn.classList.toggle('hidden', st === 'connected');
+    if (hostRecBtn) hostRecBtn.classList.toggle('hidden', !(st === 'hosting' && cloudFail));
 
     if (topBtn) {
       topBtn.classList.toggle('connected', st === 'connected');
@@ -1299,17 +1311,19 @@
     if (type === '__guest_joined') {
       syncP2PModalUI();
       FCS.unlockBadge('p2p_captain');
+      FCS.audio.playSfx('badge');
       const targetG = FCS.net.getRoomGame() || FCS.currentGame;
       hostSwitchRoomGame(targetG);
       document.getElementById('p2pModal').classList.remove('open');
-      FCS.showToast(`🟢 ${p.guest.avatar} ${p.guest.name} 已加入房間（${p.guest.seatIdx + 1}號位）！`);
+      FCS.showToast(`🟢 ${p.guest.avatar} ${p.guest.name} 已加入房間（${FCS.net.getConnectedCount()}/${FCS.net.MAX_DEVICES} 人）！`);
       return;
     }
     if (type === '__connected_as_guest') {
       syncP2PModalUI();
       FCS.unlockBadge('p2p_captain');
+      FCS.audio.playSfx('badge');
       document.getElementById('p2pModal').classList.remove('open');
-      FCS.showToast(`🟢 已連入房間 ${FCS.net.getRoomCode()}（${p.seatIdx + 1}號位）！`);
+      FCS.showToast(`🟢 已連線房間 ${FCS.net.getRoomCode()}（${FCS.net.getConnectedCount()}/${FCS.net.MAX_DEVICES} 人 · 你係 ${p.seatIdx + 1}號位）！`);
       return;
     }
     if (type === '__host_lost') {
@@ -1716,6 +1730,8 @@
       FCS.net.hostRoom(p2pSelectedGame); syncP2PModalUI(); FCS.audio.playSfx('sonar');
     });
     document.getElementById('btnP2PCancelHost').addEventListener('click', () => { FCS.net.disconnect(); syncP2PModalUI(); });
+    const hostRetryBtn = document.getElementById('btnP2PHostRetry');
+    if (hostRetryBtn) hostRetryBtn.addEventListener('click', () => { FCS.net.manualReconnect(); syncP2PModalUI(); });
     document.getElementById('btnP2PShowMoreQr').addEventListener('click', () => {
       const box = document.getElementById('p2pInlineQrBox');
       box.classList.toggle('hidden');

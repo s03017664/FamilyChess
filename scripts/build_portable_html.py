@@ -13,7 +13,7 @@ import mimetypes
 import re
 from pathlib import Path
 
-VERSION = "5.0.0"
+VERSION = "5.0.1"
 ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "web"
 DIST_DIR = ROOT / "dist"

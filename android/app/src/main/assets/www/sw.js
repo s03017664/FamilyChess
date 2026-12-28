@@ -1,4 +1,4 @@
-const CACHE = 'family-chess-v5.0.0';
+const CACHE = 'family-chess-v5.0.1';
 const ASSETS = [
   './',
   './index.html',
@@ -100,6 +100,7 @@ self.addEventListener('activate', (e) => {
 });
 
 self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET') return;
   if (!e.request.url.startsWith(self.location.origin)) return;
   e.respondWith(
     caches.match(e.request, { ignoreSearch: true }).then((r) => r || fetch(e.request))
