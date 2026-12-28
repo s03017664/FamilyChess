@@ -13,7 +13,7 @@ import mimetypes
 import re
 from pathlib import Path
 
-VERSION = "3.3.0"
+VERSION = "4.0.0"
 ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "web"
 DIST_DIR = ROOT / "dist"
@@ -33,11 +33,45 @@ ASSET_MAP = {
     "j_6": "assets/j_6.jpg",
     "j_7": "assets/j_7.jpg",
     "j_8": "assets/j_8.jpg",
+    "board_ludo": "assets/board_ludo.webp",
+    "board_snakes": "assets/board_snakes.webp",
+    "board_lostcities": "assets/board_lostcities.webp",
+    "board_jungle": "assets/board_jungle.webp",
+    "tex_wood_kaya": "assets/tex_wood_kaya.webp",
+    "tex_felt_emerald": "assets/tex_felt_emerald.webp",
+    "tex_marble": "assets/tex_marble.webp",
+    "board_radar": "assets/board_radar.webp",
+    "board_tactical": "assets/board_tactical.webp",
+    "cover_uno": "assets/cover_uno.webp",
+    "cover_quickdraw": "assets/cover_quickdraw.webp",
+    "cover_minesweeper": "assets/cover_minesweeper.webp",
+    "cover_battleship": "assets/cover_battleship.webp",
+    "cover_guesswho": "assets/cover_guesswho.webp",
+    "cover_junqi": "assets/cover_junqi.webp",
+    "cover_mastermind": "assets/cover_mastermind.webp",
+    "cover_lostcities": "assets/cover_lostcities.webp",
+    "cover_chinesecheckers": "assets/cover_chinesecheckers.webp",
+    "cover_dotsboxes": "assets/cover_dotsboxes.webp",
+    "cover_snakesladders": "assets/cover_snakesladders.webp",
+    "cover_ludo": "assets/cover_ludo.webp",
+    "cover_gobblet": "assets/cover_gobblet.webp",
+    "cover_jungle": "assets/cover_jungle.webp",
+    "cover_xiangqi": "assets/cover_xiangqi.webp",
+    "cover_banqi": "assets/cover_banqi.webp",
+    "cover_chess": "assets/cover_chess.webp",
+    "cover_go": "assets/cover_go.webp",
+    "cover_othello": "assets/cover_othello.webp",
+    "cover_gomoku": "assets/cover_gomoku.webp",
+    "cover_connect4": "assets/cover_connect4.webp",
+    "cover_checkers": "assets/cover_checkers.webp",
 }
 
 
 def to_data_uri(path: Path) -> str:
-    mime, _ = mimetypes.guess_type(str(path))
+    if path.suffix.lower() == ".webp":
+        mime = "image/webp"
+    else:
+        mime, _ = mimetypes.guess_type(str(path))
     if not mime:
         mime = "application/octet-stream"
     b64 = base64.b64encode(path.read_bytes()).decode("ascii")

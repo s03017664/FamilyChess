@@ -129,6 +129,72 @@
     if (animOn()) ripples.push({ x, y, r, maxR, alpha, color });
   }
 
+  function spawnSoftHalo(x, y, cellSize, color = '#fde047') {
+    if (!animOn()) return;
+    ripples.push({ x, y, r: cellSize * 0.14, maxR: cellSize * 0.72, alpha: 0.8, color });
+    ripples.push({ x, y, r: cellSize * 0.06, maxR: cellSize * 0.45, alpha: 0.62, color: '#ffffff' });
+    for (let i = 0; i < 8; i++) {
+      const a = (Math.PI * 2 * i) / 8 + Math.random() * 0.3;
+      const sp = 0.7 + Math.random() * 1.4;
+      particles.push({
+        x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.3,
+        gravity: 0.02, size: 1.8 + Math.random() * 2.1,
+        color: i % 2 === 0 ? color : '#fffbeb',
+        life: 0.85, decay: 0.036 + Math.random() * 0.014
+      });
+    }
+  }
+
+  function spawnJetTrail(x1, y1, x2, y2, color = '#38bdf8') {
+    if (!animOn()) return;
+    slashes.push({ x1, y1, x2, y2, color, life: 1, decay: 0.032 });
+    const steps = 10;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const px = x1 + (x2 - x1) * t;
+      const py = y1 + (y2 - y1) * t;
+      particles.push({
+        x: px + (Math.random() - 0.5) * 4, y: py + (Math.random() - 0.5) * 4,
+        vx: (Math.random() - 0.5) * 0.7, vy: (Math.random() - 0.5) * 0.7,
+        gravity: 0, size: 2.2 + Math.random() * 2.4,
+        color: i % 2 === 0 ? '#ffffff' : color,
+        life: 0.9, decay: 0.035 + Math.random() * 0.015
+      });
+    }
+  }
+
+  function spawnExplosion(x, y, cellSize) {
+    if (!animOn()) return;
+    shakeUntil = performance.now() + 220;
+    shakeIntensity = 4.5;
+    ripples.push({ x, y, r: cellSize * 0.12, maxR: cellSize * 1.05, alpha: 0.95, color: '#f97316' });
+    ripples.push({ x, y, r: cellSize * 0.08, maxR: cellSize * 0.7, alpha: 0.9, color: '#fef08a' });
+    const cols = ['#ef4444', '#f97316', '#facc15', '#ffffff', '#64748b'];
+    for (let i = 0; i < 26; i++) {
+      const a = (Math.PI * 2 * i) / 26 + (Math.random() - 0.5) * 0.3;
+      const sp = 1.6 + Math.random() * 3.8;
+      particles.push({
+        x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.8,
+        gravity: 0.08, size: 2.6 + Math.random() * 4.0,
+        color: cols[i % cols.length], life: 1, decay: 0.025 + Math.random() * 0.015
+      });
+    }
+  }
+
+  function spawnCardShimmer(x, y, w, h, color = '#fde047') {
+    if (!animOn()) return;
+    for (let i = 0; i < 14; i++) {
+      const px = x + Math.random() * w;
+      const py = y + Math.random() * h;
+      particles.push({
+        x: px, y: py, vx: (Math.random() - 0.5) * 1.1, vy: -0.6 - Math.random() * 1.1,
+        gravity: -0.01, size: 1.8 + Math.random() * 2.4,
+        color: i % 2 === 0 ? color : '#ffffff',
+        life: 0.95, decay: 0.03 + Math.random() * 0.015
+      });
+    }
+  }
+
   function applyShake(wrapperEl, now) {
     if (!wrapperEl) return;
     if (animOn() && now < shakeUntil) {
@@ -245,6 +311,10 @@
     spawnConfetti,
     spawnFloatingText,
     spawnRipple,
+    spawnSoftHalo,
+    spawnJetTrail,
+    spawnExplosion,
+    spawnCardShimmer,
     applyShake,
     drawPawPrints,
     stepAndDraw

@@ -6,7 +6,7 @@
 (function (FCS) {
   'use strict';
 
-  const { FONT_STACK, drawRoundedRect, getAsset } = FCS;
+  const { FONT_STACK, drawRoundedRect, getAsset, drawCoverImage } = FCS;
   const { ANIMALS, jIsRiver, jIsDen, jIsTrap, X_LABELS, cIsInCheck } = FCS.classic;
 
   const iconCache = {};
@@ -49,16 +49,24 @@
     const { cellSize, boardPad, cellCenter, shouldRotateP2, activeAnim, drawValidMoveHints } = env;
     const w = boardPad * 2 + 7 * cellSize, h = boardPad * 2 + 9 * cellSize;
 
-    // Rich jungle timber border background
-    const bg = ctx.createLinearGradient(0, 0, w, h);
-    bg.addColorStop(0, '#4f6d34'); bg.addColorStop(0.5, '#3b5724'); bg.addColorStop(1, '#2b4019');
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    // v4.0 Hand-painted lush jungle tabletop board (WebP)
+    const jBg = getAsset('board_jungle');
+    if (jBg) {
+      drawCoverImage(ctx, jBg, 0, 0, w, h, 1);
+      ctx.fillStyle = 'rgba(20, 38, 12, 0.22)'; ctx.fillRect(0, 0, w, h);
+    } else {
+      const bg = ctx.createLinearGradient(0, 0, w, h);
+      bg.addColorStop(0, '#4f6d34'); bg.addColorStop(0.5, '#3b5724'); bg.addColorStop(1, '#2b4019');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    }
 
     for (let r = 0; r < 9; r++) for (let c = 0; c < 7; c++) {
       const x = boardPad + c * cellSize, y = boardPad + r * cellSize;
       if (jIsRiver(c, r)) {
         const g = ctx.createLinearGradient(x, y, x + cellSize * 0.4, y + cellSize);
-        g.addColorStop(0, '#38bdf8'); g.addColorStop(0.5, '#0284c7'); g.addColorStop(1, '#0369a1');
+        g.addColorStop(0, jBg ? 'rgba(56, 189, 248, 0.68)' : '#38bdf8');
+        g.addColorStop(0.5, jBg ? 'rgba(2, 132, 199, 0.72)' : '#0284c7');
+        g.addColorStop(1, jBg ? 'rgba(3, 105, 161, 0.78)' : '#0369a1');
         ctx.fillStyle = g; ctx.fillRect(x, y, cellSize, cellSize);
         ctx.save();
         ctx.strokeStyle = 'rgba(224, 242, 254, 0.45)';
@@ -78,11 +86,16 @@
         }
         ctx.restore();
       } else {
-        // Lush sunlit savanna/meadow tiles
-        const tg = ctx.createLinearGradient(x, y, x + cellSize, y + cellSize);
-        if ((c + r) % 2 === 0) { tg.addColorStop(0, '#e3efb8'); tg.addColorStop(1, '#d3e59c'); }
-        else { tg.addColorStop(0, '#cfe298'); tg.addColorStop(1, '#bcd47c'); }
-        ctx.fillStyle = tg; ctx.fillRect(x, y, cellSize, cellSize);
+        // Lush sunlit savanna/meadow tiles blending softly with hand-painted jungle art
+        if (jBg) {
+          ctx.fillStyle = (c + r) % 2 === 0 ? 'rgba(235, 246, 200, 0.32)' : 'rgba(188, 218, 134, 0.24)';
+          ctx.fillRect(x, y, cellSize, cellSize);
+        } else {
+          const tg = ctx.createLinearGradient(x, y, x + cellSize, y + cellSize);
+          if ((c + r) % 2 === 0) { tg.addColorStop(0, '#e3efb8'); tg.addColorStop(1, '#d3e59c'); }
+          else { tg.addColorStop(0, '#cfe298'); tg.addColorStop(1, '#bcd47c'); }
+          ctx.fillStyle = tg; ctx.fillRect(x, y, cellSize, cellSize);
+        }
         // Subtle grass tuft detail
         ctx.fillStyle = 'rgba(77, 124, 15, 0.14)';
         ctx.beginPath();
@@ -256,10 +269,18 @@
     const { cellSize, boardPad, cellCenter, shouldRotateP2, activeAnim, drawValidMoveHints } = env;
     const w = boardPad * 2 + 8 * cellSize, h = boardPad * 2 + 9 * cellSize;
 
-    // Carved antique rosewood board
-    const bg = ctx.createLinearGradient(0, 0, w, h);
-    bg.addColorStop(0, '#f3d497'); bg.addColorStop(0.5, '#e2b565'); bg.addColorStop(1, '#c88d3b');
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    // v4.0 Real Kaya/Rosewood Grain Tabletop (WebP)
+    const xqWood = getAsset('tex_wood_kaya');
+    if (xqWood) {
+      drawCoverImage(ctx, xqWood, 0, 0, w, h, 1);
+      const vig = ctx.createRadialGradient(w * 0.5, h * 0.5, cellSize * 2, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+      vig.addColorStop(0, 'rgba(255, 248, 220, 0.08)'); vig.addColorStop(1, 'rgba(69, 26, 3, 0.26)');
+      ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h);
+    } else {
+      const bg = ctx.createLinearGradient(0, 0, w, h);
+      bg.addColorStop(0, '#f3d497'); bg.addColorStop(0.5, '#e2b565'); bg.addColorStop(1, '#c88d3b');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    }
 
     // Fine woodgrain streaks
     ctx.save(); ctx.strokeStyle = 'rgba(110, 52, 12, 0.08)'; ctx.lineWidth = 2;
@@ -383,9 +404,14 @@
   function drawBanqiBoard(ctx, st, now, env) {
     const { cellSize, boardPad, cellCenter, shouldRotateP2, activeAnim, drawValidMoveHints } = env;
     const w = boardPad * 2 + 4 * cellSize, h = boardPad * 2 + 8 * cellSize;
-    const bg = ctx.createLinearGradient(0, 0, w, h);
-    bg.addColorStop(0, '#1e5c3a'); bg.addColorStop(1, '#113a24');
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    const bqFelt = getAsset('tex_felt_emerald');
+    if (bqFelt) {
+      drawCoverImage(ctx, bqFelt, 0, 0, w, h, 1);
+    } else {
+      const bg = ctx.createLinearGradient(0, 0, w, h);
+      bg.addColorStop(0, '#1e5c3a'); bg.addColorStop(1, '#113a24');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    }
 
     for (let r = 0; r < 8; r++) for (let c = 0; c < 4; c++) {
       const x = boardPad + c * cellSize, y = boardPad + r * cellSize;
@@ -560,13 +586,22 @@
     ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)'; ctx.lineWidth = 1.8;
     ctx.strokeRect(boardPad - 2.5, boardPad - 2.5, 8 * cellSize + 5, 8 * cellSize + 5);
 
+    const marbleTex = getAsset('tex_marble');
+    if (marbleTex) {
+      drawCoverImage(ctx, marbleTex, boardPad, boardPad, 8 * cellSize, 8 * cellSize, 1);
+    }
     for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
       const x = boardPad + c * cellSize, y = boardPad + r * cellSize;
       const isLight = (c + r) % 2 === 0;
-      const sg = ctx.createLinearGradient(x, y, x + cellSize, y + cellSize);
-      if (isLight) { sg.addColorStop(0, '#f7e6c4'); sg.addColorStop(1, '#e7c996'); }
-      else { sg.addColorStop(0, '#a66b3e'); sg.addColorStop(1, '#844e27'); }
-      ctx.fillStyle = sg; ctx.fillRect(x, y, cellSize, cellSize);
+      if (marbleTex) {
+        ctx.fillStyle = isLight ? 'rgba(255, 250, 238, 0.22)' : 'rgba(104, 58, 26, 0.84)';
+        ctx.fillRect(x, y, cellSize, cellSize);
+      } else {
+        const sg = ctx.createLinearGradient(x, y, x + cellSize, y + cellSize);
+        if (isLight) { sg.addColorStop(0, '#f7e6c4'); sg.addColorStop(1, '#e7c996'); }
+        else { sg.addColorStop(0, '#a66b3e'); sg.addColorStop(1, '#844e27'); }
+        ctx.fillStyle = sg; ctx.fillRect(x, y, cellSize, cellSize);
+      }
     }
 
     ctx.save();

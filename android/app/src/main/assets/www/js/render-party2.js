@@ -7,7 +7,7 @@
 (function (FCS) {
   'use strict';
 
-  const { FONT_STACK, drawRoundedRect } = FCS;
+  const { FONT_STACK, drawRoundedRect, getAsset, drawCoverImage } = FCS;
   const P2 = FCS.party2;
 
   let unoHitZones = { deck: null, hand: [] };
@@ -72,6 +72,15 @@
     }
     ctx.fill();
 
+    // Frosted glass diagonal sheen across card face
+    const frosted = ctx.createLinearGradient(x, y, x + w, y + h);
+    frosted.addColorStop(0, 'rgba(255,255,255,0.28)');
+    frosted.addColorStop(0.45, 'rgba(255,255,255,0.0)');
+    frosted.addColorStop(1, 'rgba(0,0,0,0.12)');
+    ctx.fillStyle = frosted;
+    drawRoundedRect(ctx, x + pad, y + pad, w - pad * 2, h - pad * 2, 7);
+    ctx.fill();
+
     // Inner diagonal white oval
     ctx.save();
     ctx.translate(x + w / 2, y + h / 2);
@@ -110,13 +119,21 @@
     const W = env.width, H = env.height;
     unoHitZones = { deck: null, hand: [] };
 
-    // Festive emerald-indigo felt tabletop
-    const bg = ctx.createRadialGradient(W * 0.5, H * 0.45, W * 0.08, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
-    bg.addColorStop(0, '#1e3a5f');
-    bg.addColorStop(0.6, '#132743');
-    bg.addColorStop(1, '#0a1526');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
+    // v4.0 Luxury Emerald Velvet Casino Felt Tabletop (WebP)
+    const unoFelt = getAsset('tex_felt_emerald');
+    if (unoFelt) {
+      drawCoverImage(ctx, unoFelt, 0, 0, W, H, 1);
+      const vig = ctx.createRadialGradient(W * 0.5, H * 0.45, W * 0.1, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
+      vig.addColorStop(0, 'rgba(15, 23, 42, 0.12)'); vig.addColorStop(1, 'rgba(5, 18, 12, 0.54)');
+      ctx.fillStyle = vig; ctx.fillRect(0, 0, W, H);
+    } else {
+      const bg = ctx.createRadialGradient(W * 0.5, H * 0.45, W * 0.08, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
+      bg.addColorStop(0, '#1e3a5f');
+      bg.addColorStop(0.6, '#132743');
+      bg.addColorStop(1, '#0a1526');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+    }
 
     const viewSeat = typeof env.viewSeat === 'number' ? env.viewSeat : 0;
     const pc = st.playerCount || 2;
@@ -272,9 +289,16 @@
     const W = env.width, H = env.height;
     const isDrawer = Boolean(env.isDrawer);
 
-    // Warm studio easel background
-    ctx.fillStyle = '#3b2414';
-    ctx.fillRect(0, 0, W, H);
+    // v4.0 Warm Wooden Artist Studio Easel Frame (WebP)
+    const qdWood = getAsset('tex_wood_kaya');
+    if (qdWood) {
+      drawCoverImage(ctx, qdWood, 0, 0, W, H, 1);
+      ctx.fillStyle = 'rgba(42, 22, 10, 0.58)';
+      ctx.fillRect(0, 0, W, H);
+    } else {
+      ctx.fillStyle = '#3b2414';
+      ctx.fillRect(0, 0, W, H);
+    }
 
     // Top Word / Hint Header
     const headH = 44;
@@ -370,12 +394,19 @@
     const W = env.width, H = env.height;
     const n = st.size || 9;
 
-    // Tactical stone slate backdrop
-    const bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, '#1e293b');
-    bg.addColorStop(1, '#0f172a');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
+    // v4.0 Tactical Metallic Treasure Minefield Backdrop (WebP)
+    const msTac = getAsset('board_tactical');
+    if (msTac) {
+      drawCoverImage(ctx, msTac, 0, 0, W, H, 1);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.74)';
+      ctx.fillRect(0, 0, W, H);
+    } else {
+      const bg = ctx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, '#1e293b');
+      bg.addColorStop(1, '#0f172a');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+    }
 
     const pad = 12;
     const boardPx = Math.min(W - pad * 2, H - pad * 2);
@@ -397,15 +428,20 @@
 
         ctx.save();
         if (!rev) {
-          // Raised unrevealed emerald-slate tile
-          const tg = ctx.createLinearGradient(x, y, x, y + cw);
-          tg.addColorStop(0, (r + c) % 2 === 0 ? '#64748b' : '#52637a');
-          tg.addColorStop(1, (r + c) % 2 === 0 ? '#475569' : '#3d4c61');
+          // v4.0 3D Beveled Metallic Detector Tile with specular top lip
+          ctx.fillStyle = 'rgba(0,0,0,0.45)';
+          drawRoundedRect(ctx, x + 1, y + 2, cw, cw, 6);
+          ctx.fill();
+          const tg = ctx.createLinearGradient(x, y, x + cw, y + cw);
+          tg.addColorStop(0, (r + c) % 2 === 0 ? '#78899f' : '#65778f');
+          tg.addColorStop(0.55, (r + c) % 2 === 0 ? '#4e5f76' : '#435369');
+          tg.addColorStop(1, (r + c) % 2 === 0 ? '#334155' : '#293548');
           ctx.fillStyle = tg;
           drawRoundedRect(ctx, x, y, cw, cw, 6);
           ctx.fill();
-          ctx.strokeStyle = 'rgba(255,255,255,0.22)';
-          ctx.lineWidth = 1.2;
+          // Crisp brushed metal top highlight rim
+          ctx.strokeStyle = 'rgba(226, 232, 240, 0.36)';
+          ctx.lineWidth = 1.4;
           ctx.stroke();
 
           if (flag) {

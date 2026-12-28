@@ -6,7 +6,7 @@
 (function (FCS) {
   'use strict';
 
-  const { FONT_STACK } = FCS;
+  const { FONT_STACK, getAsset, drawCoverImage } = FCS;
   const { oGetAllValidMoves } = FCS.board;
 
   const iconCache = {};
@@ -36,10 +36,18 @@
     const n = st.size, span = (n - 1) * cellSize;
     const w = boardPad * 2 + span, h = boardPad * 2 + span;
 
-    // Japanese Kaya Wood (榧木)
-    const bg = ctx.createLinearGradient(0, 0, w, h);
-    bg.addColorStop(0, '#f5d694'); bg.addColorStop(0.5, '#e5b864'); bg.addColorStop(1, '#cf9840');
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    // v4.0 Authentic Japanese Kaya Wood (榧木 WebP)
+    const goWood = getAsset('tex_wood_kaya');
+    if (goWood) {
+      drawCoverImage(ctx, goWood, 0, 0, w, h, 1);
+      const vig = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.2, w * 0.5, h * 0.5, w * 0.72);
+      vig.addColorStop(0, 'rgba(255, 250, 230, 0.06)'); vig.addColorStop(1, 'rgba(69, 26, 3, 0.22)');
+      ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h);
+    } else {
+      const bg = ctx.createLinearGradient(0, 0, w, h);
+      bg.addColorStop(0, '#f5d694'); bg.addColorStop(0.5, '#e5b864'); bg.addColorStop(1, '#cf9840');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    }
 
     ctx.save(); ctx.strokeStyle = 'rgba(120, 62, 18, 0.08)'; ctx.lineWidth = 1.6;
     for (let x = 8; x < w; x += 11) {
@@ -94,9 +102,14 @@
   function drawOthelloBoard(ctx, st, now, env) {
     const { cellSize, boardPad, cellCenter, flipAnims } = env;
     const w = boardPad * 2 + 8 * cellSize, h = boardPad * 2 + 8 * cellSize;
-    const bg = ctx.createRadialGradient(w * 0.5, h * 0.45, cellSize, w * 0.5, h * 0.5, w * 0.78);
-    bg.addColorStop(0, '#148050'); bg.addColorStop(0.6, '#0d603b'); bg.addColorStop(1, '#063d24');
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    const oFelt = getAsset('tex_felt_emerald');
+    if (oFelt) {
+      drawCoverImage(ctx, oFelt, 0, 0, w, h, 1);
+    } else {
+      const bg = ctx.createRadialGradient(w * 0.5, h * 0.45, cellSize, w * 0.5, h * 0.5, w * 0.78);
+      bg.addColorStop(0, '#148050'); bg.addColorStop(0.6, '#0d603b'); bg.addColorStop(1, '#063d24');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    }
 
     for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
       const x = boardPad + c * cellSize, y = boardPad + r * cellSize;
@@ -162,9 +175,17 @@
     const n = st.size, span = (n - 1) * cellSize;
     const w = boardPad * 2 + span, h = boardPad * 2 + span;
 
-    const bg = ctx.createLinearGradient(0, 0, w, h);
-    bg.addColorStop(0, '#f5d694'); bg.addColorStop(0.5, '#e5b864'); bg.addColorStop(1, '#cf9840');
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    const gmWood = getAsset('tex_wood_kaya');
+    if (gmWood) {
+      drawCoverImage(ctx, gmWood, 0, 0, w, h, 1);
+      const vig = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.2, w * 0.5, h * 0.5, w * 0.72);
+      vig.addColorStop(0, 'rgba(255, 250, 230, 0.06)'); vig.addColorStop(1, 'rgba(69, 26, 3, 0.22)');
+      ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h);
+    } else {
+      const bg = ctx.createLinearGradient(0, 0, w, h);
+      bg.addColorStop(0, '#f5d694'); bg.addColorStop(0.5, '#e5b864'); bg.addColorStop(1, '#cf9840');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    }
 
     ctx.save(); ctx.strokeStyle = 'rgba(133, 77, 14, 0.08)'; ctx.lineWidth = 1.6;
     for (let y = 6; y < h; y += 10) {
@@ -335,12 +356,21 @@
     fg.addColorStop(0, '#592c0c'); fg.addColorStop(1, '#311604');
     ctx.fillStyle = fg; ctx.fillRect(0, 0, w, h);
 
+    const ckMarble = getAsset('tex_marble');
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.5)'; ctx.lineWidth = 1.6;
+    ctx.strokeRect(boardPad - 2, boardPad - 2, 8 * cellSize + 4, 8 * cellSize + 4);
+    if (ckMarble) drawCoverImage(ctx, ckMarble, boardPad, boardPad, 8 * cellSize, 8 * cellSize, 1);
     for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
       const x = boardPad + c * cellSize, y = boardPad + r * cellSize;
-      const sg = ctx.createLinearGradient(x, y, x + cellSize, y + cellSize);
-      if ((r + c) % 2 === 0) { sg.addColorStop(0, '#f7e5c3'); sg.addColorStop(1, '#e6c893'); }
-      else { sg.addColorStop(0, '#8d5324'); sg.addColorStop(1, '#6b3b15'); }
-      ctx.fillStyle = sg; ctx.fillRect(x, y, cellSize, cellSize);
+      if (ckMarble) {
+        ctx.fillStyle = (r + c) % 2 === 0 ? 'rgba(255, 248, 234, 0.2)' : 'rgba(98, 48, 18, 0.86)';
+        ctx.fillRect(x, y, cellSize, cellSize);
+      } else {
+        const sg = ctx.createLinearGradient(x, y, x + cellSize, y + cellSize);
+        if ((r + c) % 2 === 0) { sg.addColorStop(0, '#f7e5c3'); sg.addColorStop(1, '#e6c893'); }
+        else { sg.addColorStop(0, '#8d5324'); sg.addColorStop(1, '#6b3b15'); }
+        ctx.fillStyle = sg; ctx.fillRect(x, y, cellSize, cellSize);
+      }
     }
 
     if (st.lastMove) {

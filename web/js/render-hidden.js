@@ -224,12 +224,19 @@
     hitZones.bsEnemy = null;
     hitZones.bsMy = null;
 
-    // Dark naval command backdrop
-    const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, '#071423');
-    bg.addColorStop(1, '#0f243a');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
+    // v4.0 Deep-Sea Naval Sonar Radar Chart Backdrop (WebP)
+    const radarTex = FCS.getAsset('board_radar');
+    if (radarTex) {
+      FCS.drawCoverImage(ctx, radarTex, 0, 0, W, H, 1);
+      ctx.fillStyle = 'rgba(7, 20, 35, 0.34)';
+      ctx.fillRect(0, 0, W, H);
+    } else {
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#071423');
+      bg.addColorStop(1, '#0f243a');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+    }
 
     // Choose stacked (vertical) layout on portrait, side-by-side if wide
     const stacked = H >= W * 0.92;
@@ -535,12 +542,19 @@
     const hitZones = env.hitZones;
     hitZones.gwCards = [];
 
-    // Warm tabletop gradient
-    const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, '#fffbeb');
-    bg.addColorStop(1, '#fef3c7');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
+    // v4.0 Detective Mahogany & Parchment File Desk
+    const gwWood = FCS.getAsset('tex_wood_kaya');
+    if (gwWood) {
+      FCS.drawCoverImage(ctx, gwWood, 0, 0, W, H, 1);
+      ctx.fillStyle = 'rgba(255, 248, 225, 0.52)';
+      ctx.fillRect(0, 0, W, H);
+    } else {
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#fffbeb');
+      bg.addColorStop(1, '#fef3c7');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+    }
 
     // Top My Secret Character Banner
     const topH = Math.max(58, Math.min(74, Math.floor(H * 0.15)));
@@ -667,13 +681,20 @@
     const hitZones = env.hitZones;
     const cols = FCS.hidden.JQ_COLS, rows = FCS.hidden.JQ_ROWS;
 
-    // Tactical olive parchment
-    const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, '#dfe2cc');
-    bg.addColorStop(0.5, '#ecead6');
-    bg.addColorStop(1, '#d9dec4');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
+    // v4.0 Military Tactical Sand-Table War Map (WebP)
+    const tacTex = FCS.getAsset('board_tactical');
+    if (tacTex) {
+      FCS.drawCoverImage(ctx, tacTex, 0, 0, W, H, 1);
+      ctx.fillStyle = 'rgba(236, 234, 214, 0.36)';
+      ctx.fillRect(0, 0, W, H);
+    } else {
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#dfe2cc');
+      bg.addColorStop(0.5, '#ecead6');
+      bg.addColorStop(1, '#d9dec4');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+    }
 
     const padX = 14, padY = 16;
     const cellW = (W - padX * 2) / cols;
@@ -877,13 +898,22 @@
     const hitZones = env.hitZones;
     hitZones.mmSlots = [];
 
-    // Luxury dark slate/wood codebreaker backdrop
-    const bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, '#1e1b4b');
-    bg.addColorStop(0.5, '#1e293b');
-    bg.addColorStop(1, '#0f172a');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
+    // v4.0 Luxury Brass-Trimmed Safe Vault Codebreaker Backdrop
+    const mmTex = FCS.getAsset('board_lostcities');
+    if (mmTex) {
+      FCS.drawCoverImage(ctx, mmTex, 0, 0, W, H, 1);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.fillRect(0, 0, W, H);
+    } else {
+      const bg = ctx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, '#1e1b4b');
+      bg.addColorStop(0.5, '#1e293b');
+      bg.addColorStop(1, '#0f172a');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+    }
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.36)'; ctx.lineWidth = 2;
+    rRect(ctx, 3, 3, W - 6, H - 6, 10); ctx.stroke();
 
     // Top bar: Opponent Secret (hidden as ???? until game over) + Opponent progress
     const topH = 54;

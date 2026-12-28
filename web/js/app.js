@@ -2244,13 +2244,19 @@
         card.type = 'button'; card.className = `lobby-card ${gk === FCS.currentGame ? 'current' : ''}`;
         const isM = MULTIPLAYER_GAMES.includes(gk);
         const isP2P = P2P_GAMES.includes(gk);
+        const coverSrc = FCS.getAssetUrl ? FCS.getAssetUrl(`cover_${gk}`) : `assets/cover_${gk}.webp`;
         card.innerHTML = `
-          <div class="lobby-card-top">
-            <span class="lobby-card-icon">${m.icon}</span>
-            <span class="lobby-card-badge ${isP2P ? 'p2p' : (isM ? 'multi' : '')}">${m.players}</span>
+          <div class="lobby-card-cover">
+            <img class="lobby-card-cover-img" src="${coverSrc}" alt="${m.short}" loading="lazy" decoding="async" />
+            <div class="lobby-card-cover-badges">
+              <span class="lobby-card-icon-pill">${m.icon}</span>
+              <span class="lobby-card-badge ${isP2P ? 'p2p' : (isM ? 'multi' : '')}">${m.players}</span>
+            </div>
           </div>
-          <div class="lobby-card-name">${m.short}${m.isNew ? ' ✨' : ''}</div>
-          <div class="lobby-card-desc">${m.desc}</div>`;
+          <div class="lobby-card-body">
+            <div class="lobby-card-name">${m.short}${m.isNew ? ' ✨' : ''}</div>
+            <div class="lobby-card-desc">${m.desc}</div>
+          </div>`;
         card.addEventListener('click', () => switchGame(gk));
         grid.appendChild(card);
       });

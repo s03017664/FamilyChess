@@ -7,7 +7,7 @@
 (function (FCS) {
   'use strict';
 
-  const { FONT_STACK, drawRoundedRect, getAsset } = FCS;
+  const { FONT_STACK, drawRoundedRect, getAsset, drawCoverImage } = FCS;
   const {
     PARTY_PLAYERS, LC_SUITS, LC_SUIT_INDEX, lcCanPlayToExpedition, lcScoreColumn,
     CC_HOLES, CC_HOLE_MAP, ccGetCaptureMoves, gobTop,
@@ -22,39 +22,57 @@
 
   function animOn() { return FCS.getPrefs().animationsEnabled !== false; }
 
-  // ==================== 9. 失落的城市 (LOST CITIES — REAL-SCENE ART EDITION) ====================
+  // ==================== 9. 失落的城市 (LOST CITIES — v4.0 MUSEUM EXPLORER EDITION) ====================
   function drawParchmentTableBackground(ctx, w, h) {
-    const bg = ctx.createRadialGradient(w * 0.5, h * 0.48, w * 0.08, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
-    bg.addColorStop(0, '#3e2d1d'); bg.addColorStop(0.55, '#271b11'); bg.addColorStop(1, '#140d07');
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
-
-    ctx.save();
-    ctx.strokeStyle = 'rgba(245, 208, 138, 0.08)'; ctx.lineWidth = 1;
-    for (let x = w * 0.1; x < w; x += w * 0.16) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
-    for (let y = h * 0.12; y < h; y += h * 0.18) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
-    ctx.translate(w * 0.5, h * 0.44);
-    ctx.strokeStyle = 'rgba(251, 191, 36, 0.12)'; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.arc(0, 0, Math.min(w, h) * 0.22, 0, Math.PI * 2); ctx.stroke();
-    ctx.beginPath(); ctx.arc(0, 0, Math.min(w, h) * 0.16, 0, Math.PI * 2); ctx.stroke();
-    for (let i = 0; i < 8; i++) {
-      const a = (i * Math.PI) / 4, len = i % 2 === 0 ? Math.min(w, h) * 0.26 : Math.min(w, h) * 0.15;
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * len, Math.sin(a) * len); ctx.stroke();
+    const tex = getAsset('board_lostcities');
+    if (tex) {
+      drawCoverImage(ctx, tex, 0, 0, w, h, 1);
+      // Subtle dark vignette for card legibility
+      const vig = ctx.createRadialGradient(w * 0.5, h * 0.48, w * 0.14, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+      vig.addColorStop(0, 'rgba(20, 12, 6, 0.14)');
+      vig.addColorStop(0.7, 'rgba(14, 9, 4, 0.36)');
+      vig.addColorStop(1, 'rgba(8, 5, 2, 0.62)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, w, h);
+    } else {
+      const bg = ctx.createRadialGradient(w * 0.5, h * 0.48, w * 0.08, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+      bg.addColorStop(0, '#3e2d1d'); bg.addColorStop(0.55, '#271b11'); bg.addColorStop(1, '#140d07');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
     }
-    ctx.restore();
 
-    ctx.save(); ctx.strokeStyle = 'rgba(217, 165, 76, 0.35)'; ctx.lineWidth = 2;
-    drawRoundedRect(ctx, 3, 3, w - 6, h - 6, 9); ctx.stroke(); ctx.restore();
+    // Museum brass double-bevel frame with corner rivets
+    ctx.save();
+    ctx.strokeStyle = 'rgba(245, 208, 120, 0.48)'; ctx.lineWidth = 2.2;
+    drawRoundedRect(ctx, 3, 3, w - 6, h - 6, 10); ctx.stroke();
+    ctx.strokeStyle = 'rgba(254, 243, 199, 0.18)'; ctx.lineWidth = 1;
+    drawRoundedRect(ctx, 6.5, 6.5, w - 13, h - 13, 8); ctx.stroke();
+    const rivets = [[11, 11], [w - 11, 11], [11, h - 11], [w - 11, h - 11]];
+    rivets.forEach(([rx, ry]) => {
+      const rg = ctx.createRadialGradient(rx - 1, ry - 1, 0.5, rx, ry, 3.2);
+      rg.addColorStop(0, '#fef08a'); rg.addColorStop(1, '#92400e');
+      ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(rx, ry, 3, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.restore();
   }
 
   function drawLostCitiesCard(ctx, x, y, cw, ch, suitObj, card, opts = {}) {
-    const { highlight = false, hintGlow = false, isFull = true } = opts;
+    const { highlight = false, hintGlow = false, isFull = true, stackDepth = 0 } = opts;
     ctx.save();
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-    drawRoundedRect(ctx, x + 1.5, y + 2.5, cw, ch, 7); ctx.fill();
+    // 3D card stack edge thickness for discard/deck piles
+    if (stackDepth > 0) {
+      const layers = Math.min(4, stackDepth);
+      for (let l = layers; l >= 1; l--) {
+        ctx.fillStyle = l % 2 === 0 ? '#d6c39b' : '#b89f6d';
+        drawRoundedRect(ctx, x + l * 1.1, y + l * 1.4, cw, ch, 7); ctx.fill();
+      }
+    }
+    // Cast tabletop shadow
+    ctx.fillStyle = highlight ? 'rgba(0, 0, 0, 0.58)' : 'rgba(0, 0, 0, 0.45)';
+    drawRoundedRect(ctx, x + 2, y + (highlight ? 5 : 3), cw, ch, 7); ctx.fill();
     drawRoundedRect(ctx, x, y, cw, ch, 7);
     ctx.fillStyle = suitObj.dark; ctx.fill();
 
-    const pad = 2.2;
+    const pad = 2.4;
     ctx.save();
     drawRoundedRect(ctx, x + pad, y + pad, cw - pad * 2, ch - pad * 2, 5.5); ctx.clip();
     const img = getAsset(suitObj.asset);
@@ -67,33 +85,46 @@
       g.addColorStop(0, suitObj.bg); g.addColorStop(1, suitObj.dark);
       ctx.fillStyle = g; ctx.fillRect(x, y, cw, ch);
     }
+    // Subtle satin foil diagonal sheen
+    const sheen = ctx.createLinearGradient(x, y, x + cw, y + ch * 0.7);
+    sheen.addColorStop(0, 'rgba(255, 250, 225, 0.22)');
+    sheen.addColorStop(0.35, 'rgba(255, 255, 255, 0.0)');
+    sheen.addColorStop(1, 'rgba(0, 0, 0, 0.16)');
+    ctx.fillStyle = sheen; ctx.fillRect(x, y, cw, ch);
+
     const headerH = Math.min(ch * 0.44, Math.max(15, cw * 0.38));
     const topGrad = ctx.createLinearGradient(x, y, x, y + headerH + 6);
-    topGrad.addColorStop(0, 'rgba(10, 8, 6, 0.84)'); topGrad.addColorStop(0.75, 'rgba(10, 8, 6, 0.46)'); topGrad.addColorStop(1, 'rgba(10, 8, 6, 0)');
+    topGrad.addColorStop(0, 'rgba(10, 8, 6, 0.88)'); topGrad.addColorStop(0.75, 'rgba(10, 8, 6, 0.48)'); topGrad.addColorStop(1, 'rgba(10, 8, 6, 0)');
     ctx.fillStyle = topGrad; ctx.fillRect(x, y, cw, headerH + 6);
     if (isFull && ch > 44) {
-      const botGrad = ctx.createLinearGradient(x, y + ch - 20, x, y + ch);
-      botGrad.addColorStop(0, 'rgba(10, 8, 6, 0)'); botGrad.addColorStop(1, 'rgba(10, 8, 6, 0.85)');
-      ctx.fillStyle = botGrad; ctx.fillRect(x, y + ch - 20, cw, 20);
+      const botGrad = ctx.createLinearGradient(x, y + ch - 21, x, y + ch);
+      botGrad.addColorStop(0, 'rgba(10, 8, 6, 0)'); botGrad.addColorStop(1, 'rgba(10, 8, 6, 0.88)');
+      ctx.fillStyle = botGrad; ctx.fillRect(x, y + ch - 21, cw, 21);
     }
     ctx.restore();
 
+    // Embossed gold-foil double frame
     drawRoundedRect(ctx, x, y, cw, ch, 7);
-    ctx.strokeStyle = hintGlow ? '#22d3ee' : (highlight ? '#fde047' : suitObj.bg);
-    ctx.lineWidth = (highlight || hintGlow) ? 3 : 1.8; ctx.stroke();
-    drawRoundedRect(ctx, x + 2.2, y + 2.2, cw - 4.4, ch - 4.4, 5.2);
-    ctx.strokeStyle = 'rgba(254, 243, 199, 0.42)'; ctx.lineWidth = 0.8; ctx.stroke();
+    const frameGrad = ctx.createLinearGradient(x, y, x + cw, y + ch);
+    if (hintGlow) { frameGrad.addColorStop(0, '#67e8f9'); frameGrad.addColorStop(1, '#06b6d4'); }
+    else if (highlight) { frameGrad.addColorStop(0, '#fef08a'); frameGrad.addColorStop(1, '#f59e0b'); }
+    else if (card.isWager) { frameGrad.addColorStop(0, '#fde047'); frameGrad.addColorStop(0.5, '#d97706'); frameGrad.addColorStop(1, '#fef08a'); }
+    else { frameGrad.addColorStop(0, '#f5d08a'); frameGrad.addColorStop(0.5, suitObj.bg); frameGrad.addColorStop(1, '#b47c2e'); }
+    ctx.strokeStyle = frameGrad;
+    ctx.lineWidth = (highlight || hintGlow) ? 3.2 : (card.isWager ? 2.4 : 2.0); ctx.stroke();
+    drawRoundedRect(ctx, x + 2.4, y + 2.4, cw - 4.8, ch - 4.8, 5.0);
+    ctx.strokeStyle = 'rgba(254, 243, 199, 0.48)'; ctx.lineWidth = 0.85; ctx.stroke();
 
     const numFont = Math.max(10.5, Math.min(18, Math.floor(cw * 0.34)));
     ctx.font = `900 ${numFont}px ${FONT_STACK}`; ctx.textBaseline = 'middle';
     if (card.isWager) {
       const sealY = y + Math.min(ch * 0.25, 14);
       ctx.fillStyle = '#fef08a'; ctx.textAlign = 'center';
-      ctx.lineWidth = 2.6; ctx.strokeStyle = 'rgba(20, 10, 2, 0.88)';
+      ctx.lineWidth = 2.8; ctx.strokeStyle = 'rgba(20, 10, 2, 0.92)';
       ctx.strokeText('🤝 ×2', x + cw / 2, sealY); ctx.fillText('🤝 ×2', x + cw / 2, sealY);
     } else {
       const valStr = String(card.val), valY = y + Math.min(ch * 0.24, 13);
-      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(12, 8, 4, 0.9)'; ctx.fillStyle = '#fffbeb';
+      ctx.lineWidth = 3.2; ctx.strokeStyle = 'rgba(12, 8, 4, 0.92)'; ctx.fillStyle = '#fffbeb';
       if (cw >= 46) {
         ctx.textAlign = 'left'; ctx.strokeText(valStr, x + 5, valY); ctx.fillText(valStr, x + 5, valY);
         ctx.textAlign = 'right'; ctx.strokeText(valStr, x + cw - 5, valY); ctx.fillText(valStr, x + cw - 5, valY);
@@ -102,10 +133,12 @@
       }
     }
     if (isFull && card.isWager && ch > 54) {
-      const sealR = Math.min(cw * 0.3, ch * 0.18);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.68)'; ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.6;
+      const sealR = Math.min(cw * 0.32, ch * 0.19);
+      const sg = ctx.createRadialGradient(x + cw / 2 - 2, y + ch * 0.56 - 2, 1, x + cw / 2, y + ch * 0.56, sealR);
+      sg.addColorStop(0, '#fef08a'); sg.addColorStop(0.55, '#d97706'); sg.addColorStop(1, '#78350f');
+      ctx.fillStyle = sg; ctx.strokeStyle = '#fffbeb'; ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.arc(x + cw / 2, y + ch * 0.56, sealR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#fef08a'; ctx.font = `900 ${Math.max(11, Math.floor(sealR * 1.15))}px ${FONT_STACK}`;
+      ctx.fillStyle = '#fffbeb'; ctx.font = `900 ${Math.max(11, Math.floor(sealR * 1.12))}px ${FONT_STACK}`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🤝', x + cw / 2, y + ch * 0.57);
     }
     if (isFull && ch > 46) {
@@ -179,7 +212,7 @@
 
       if (disc.length > 0) {
         const topD = disc[disc.length - 1];
-        drawLostCitiesCard(ctx, cx + 4, midY + 4, colW - 8, midH - 22, s, topD, { highlight: canDrawDisc, hintGlow: isHintDiscard, isFull: true });
+        drawLostCitiesCard(ctx, cx + 4, midY + 4, colW - 8, midH - 22, s, topD, { highlight: canDrawDisc, hintGlow: isHintDiscard, isFull: true, stackDepth: disc.length - 1 });
         ctx.fillStyle = 'rgba(15,23,42,0.9)'; drawRoundedRect(ctx, cx + colW - 23, midY + 3, 20, 14, 5); ctx.fill();
         ctx.fillStyle = '#fde047'; ctx.font = `800 9px ${FONT_STACK}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(`×${disc.length}`, cx + colW - 13, midY + 10);
@@ -249,19 +282,27 @@
     });
   }
 
-  // ==================== 10. 點格棋 (DOTS & BOXES — 2–5P) ====================
+  // ==================== 10. 點格棋 (DOTS & BOXES — v4.0 VINTAGE GRAPH NOTEBOOK) ====================
   function drawDotsBoxesBoard(ctx, st, now, env) {
     const { cellSize, boardPad, cellCenter } = env;
     const n = st.dots, span = (n - 1) * cellSize;
     const w = boardPad * 2 + span, h = boardPad * 2 + span;
 
-    const bg = ctx.createLinearGradient(0, 0, w, h);
-    bg.addColorStop(0, '#fdf7e7'); bg.addColorStop(1, '#f4e4bf');
+    // Warm vintage graph notebook paper with soft aged edge vignette
+    const bg = ctx.createRadialGradient(w * 0.5, h * 0.45, w * 0.1, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+    bg.addColorStop(0, '#fffcf2'); bg.addColorStop(0.75, '#f8eed4'); bg.addColorStop(1, '#e8d5a8');
     ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
 
-    ctx.save(); ctx.strokeStyle = 'rgba(180,130,70,0.1)'; ctx.lineWidth = 1;
-    for (let x = 0; x < w; x += 18) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
-    for (let y = 0; y < h; y += 18) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+    // Subtle vintage blue graph ruling + red margin line
+    ctx.save();
+    ctx.strokeStyle = 'rgba(59, 130, 246, 0.11)'; ctx.lineWidth = 1;
+    const step = Math.max(14, Math.floor(cellSize / 3));
+    for (let x = 0; x < w; x += step) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+    for (let y = 0; y < h; y += step) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(239, 68, 68, 0.22)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(Math.max(10, boardPad * 0.55), 0); ctx.lineTo(Math.max(10, boardPad * 0.55), h); ctx.stroke();
+    ctx.strokeStyle = 'rgba(146, 64, 14, 0.25)'; ctx.lineWidth = 2;
+    drawRoundedRect(ctx, 2, 2, w - 4, h - 4, 8); ctx.stroke();
     ctx.restore();
 
     for (let r = 0; r < n - 1; r++) for (let c = 0; c < n - 1; c++) {
@@ -337,20 +378,31 @@
   function drawGlassMarble(ctx, x, y, rad, owner, isSelected, canCapturePulse = false) {
     const pl = PARTY_PLAYERS[owner % PARTY_PLAYERS.length];
     ctx.save(); ctx.translate(x, y);
-    ctx.fillStyle = isSelected ? 'rgba(0,0,0,0.48)' : 'rgba(0,0,0,0.34)';
-    ctx.beginPath(); ctx.arc(1, rad * 0.2, rad, 0, Math.PI * 2); ctx.fill();
+    // Soft ambient occlusion + cast shadow
+    ctx.fillStyle = isSelected ? 'rgba(0,0,0,0.52)' : 'rgba(0,0,0,0.36)';
+    ctx.beginPath(); ctx.ellipse(1.5, rad * 0.28, rad * 0.96, rad * 0.88, 0, 0, Math.PI * 2); ctx.fill();
     if (isSelected) {
       ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3.2;
-      ctx.beginPath(); ctx.arc(0, 0, rad + 3.2, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, rad + 3.4, 0, Math.PI * 2); ctx.stroke();
     } else if (canCapturePulse) {
-      ctx.strokeStyle = 'rgba(253, 224, 71, 0.72)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(0, 0, rad + 2.2, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.78)'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(0, 0, rad + 2.4, 0, Math.PI * 2); ctx.stroke();
     }
-    const g = ctx.createRadialGradient(-rad * 0.35, -rad * 0.35, rad * 0.08, 0, 0, rad);
-    g.addColorStop(0, pl.hexLight); g.addColorStop(0.42, pl.color); g.addColorStop(1, pl.hexDark);
+    // Deep translucent glass sphere base
+    const g = ctx.createRadialGradient(-rad * 0.32, -rad * 0.34, rad * 0.06, 0, 0, rad);
+    g.addColorStop(0, pl.hexLight); g.addColorStop(0.38, pl.color); g.addColorStop(0.84, pl.hexDark); g.addColorStop(1, '#090d16');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.72)';
-    ctx.beginPath(); ctx.ellipse(-rad * 0.3, -rad * 0.32, rad * 0.28, rad * 0.16, -0.6, 0, Math.PI * 2); ctx.fill();
+    // Internal glass caustic refraction glow at bottom-right
+    const caustic = ctx.createRadialGradient(rad * 0.28, rad * 0.3, 0.5, rad * 0.25, rad * 0.28, rad * 0.52);
+    caustic.addColorStop(0, 'rgba(255, 255, 255, 0.62)');
+    caustic.addColorStop(0.5, pl.hexLight + '66');
+    caustic.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = caustic; ctx.beginPath(); ctx.arc(0, 0, rad * 0.92, 0, Math.PI * 2); ctx.fill();
+    // Crisp top-left glass specular glint
+    ctx.fillStyle = 'rgba(255,255,255,0.88)';
+    ctx.beginPath(); ctx.ellipse(-rad * 0.32, -rad * 0.34, rad * 0.28, rad * 0.15, -0.62, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.beginPath(); ctx.arc(-rad * 0.45, -rad * 0.14, rad * 0.08, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 
@@ -362,13 +414,21 @@
     const holeR = spacing * 0.36;
     ccHitZones = [];
 
-    const bg = ctx.createRadialGradient(cx, cy, spacing, cx, cy, Math.max(w, h) * 0.65);
+    const woodTex = getAsset('tex_wood_kaya');
     if (st.ruleMode === 'capture') {
+      const bg = ctx.createRadialGradient(cx, cy, spacing, cx, cy, Math.max(w, h) * 0.65);
       bg.addColorStop(0, '#312e81'); bg.addColorStop(0.55, '#1e1b4b'); bg.addColorStop(1, '#0f172a');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    } else if (woodTex) {
+      drawCoverImage(ctx, woodTex, 0, 0, w, h, 1);
+      const vig = ctx.createRadialGradient(cx, cy, spacing * 2.5, cx, cy, Math.max(w, h) * 0.72);
+      vig.addColorStop(0, 'rgba(255, 248, 220, 0.08)'); vig.addColorStop(1, 'rgba(42, 22, 8, 0.44)');
+      ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h);
     } else {
+      const bg = ctx.createRadialGradient(cx, cy, spacing, cx, cy, Math.max(w, h) * 0.65);
       bg.addColorStop(0, '#f3d8a3'); bg.addColorStop(0.65, '#cfa05a'); bg.addColorStop(1, '#8c5a22');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
     }
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
 
     // Star Polygon
     const starOuter = spacing * 6.55, starInner = spacing * 3.78;
@@ -533,9 +593,17 @@
     const w = ctx.canvas.width / dpr, h = ctx.canvas.height / dpr;
     gobHitZones = [];
 
-    const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, '#f4dca8'); bg.addColorStop(0.75, '#dfb874'); bg.addColorStop(1, '#4a2b13');
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    const woodTex = getAsset('tex_wood_kaya');
+    if (woodTex) {
+      drawCoverImage(ctx, woodTex, 0, 0, w, h, 1);
+      const vg = ctx.createLinearGradient(0, 0, 0, h);
+      vg.addColorStop(0, 'rgba(255,245,220,0.08)'); vg.addColorStop(0.76, 'rgba(74,43,19,0.22)'); vg.addColorStop(1, 'rgba(32,16,6,0.72)');
+      ctx.fillStyle = vg; ctx.fillRect(0, 0, w, h);
+    } else {
+      const bg = ctx.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, '#f4dca8'); bg.addColorStop(0.75, '#dfb874'); bg.addColorStop(1, '#4a2b13');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    }
 
     const n = st.size, trayH = Math.max(72, Math.min(92, h * 0.22));
     const boardAvailH = h - trayH - 16, boardSide = Math.min(w - 20, boardAvailH);
@@ -602,46 +670,118 @@
     });
   }
 
-  // ==================== 14. 奇幻蛇梯大冒險 (SNAKES & LADDERS — 2–5P) ====================
+  // ==================== 14. 奇幻蛇梯大冒險 (SNAKES & LADDERS — v4.0 STORYBOOK ISLAND) ====================
   function drawWoodenLadder(ctx, x1, y1, x2, y2, width) {
     const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
     const nx = (-dy / len) * (width / 2), ny = (dx / len) * (width / 2);
     ctx.save();
-    ctx.strokeStyle = 'rgba(0,0,0,0.28)'; ctx.lineWidth = 4.5; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(x1 + nx + 2, y1 + ny + 3); ctx.lineTo(x2 + nx + 2, y2 + ny + 3); ctx.moveTo(x1 - nx + 2, y1 - ny + 3); ctx.lineTo(x2 - nx + 2, y2 - ny + 3); ctx.stroke();
-    const rungs = Math.max(4, Math.floor(len / 18));
+    // Soft cast shadow on island terrain
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.42)'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x1 + nx + 3.5, y1 + ny + 4.5); ctx.lineTo(x2 + nx + 3.5, y2 + ny + 4.5);
+    ctx.moveTo(x1 - nx + 3.5, y1 - ny + 4.5); ctx.lineTo(x2 - nx + 3.5, y2 - ny + 4.5);
+    ctx.stroke();
+
+    // Wooden rungs with bevel highlight & rope lashings
+    const rungs = Math.max(4, Math.floor(len / 17));
+    for (let i = 1; i < rungs; i++) {
+      const t = i / rungs, rx = x1 + dx * t, ry = y1 + dy * t;
+      ctx.strokeStyle = 'rgba(0,0,0,0.28)'; ctx.lineWidth = 4.6;
+      ctx.beginPath(); ctx.moveTo(rx + nx + 2, ry + ny + 3); ctx.lineTo(rx - nx + 2, ry - ny + 3); ctx.stroke();
+      ctx.strokeStyle = '#b45309'; ctx.lineWidth = 4.2;
+      ctx.beginPath(); ctx.moveTo(rx + nx, ry + ny); ctx.lineTo(rx - nx, ry - ny); ctx.stroke();
+      ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(rx + nx * 0.9, ry + ny * 0.9 - 0.8); ctx.lineTo(rx - nx * 0.9, ry - ny * 0.9 - 0.8); ctx.stroke();
+    }
+
+    // Thick oak side rails with warm sunlit edge
+    ctx.strokeStyle = '#78350f'; ctx.lineWidth = 5.4;
+    ctx.beginPath();
+    ctx.moveTo(x1 + nx, y1 + ny); ctx.lineTo(x2 + nx, y2 + ny);
+    ctx.moveTo(x1 - nx, y1 - ny); ctx.lineTo(x2 - nx, y2 - ny);
+    ctx.stroke();
     ctx.strokeStyle = '#d97706'; ctx.lineWidth = 3.2;
-    for (let i = 1; i < rungs; i++) { const t = i / rungs, rx = x1 + dx * t, ry = y1 + dy * t; ctx.beginPath(); ctx.moveTo(rx + nx, ry + ny); ctx.lineTo(rx - nx, ry - ny); ctx.stroke(); }
-    ctx.strokeStyle = '#92400e'; ctx.lineWidth = 4.2;
-    ctx.beginPath(); ctx.moveTo(x1 + nx, y1 + ny); ctx.lineTo(x2 + nx, y2 + ny); ctx.moveTo(x1 - nx, y1 - ny); ctx.lineTo(x2 - nx, y2 - ny); ctx.stroke();
-    ctx.strokeStyle = '#fcd34d'; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.moveTo(x1 + nx, y1 + ny); ctx.lineTo(x2 + nx, y2 + ny); ctx.moveTo(x1 - nx, y1 - ny); ctx.lineTo(x2 - nx, y2 - ny); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x1 + nx, y1 + ny); ctx.lineTo(x2 + nx, y2 + ny);
+    ctx.moveTo(x1 - nx, y1 - ny); ctx.lineTo(x2 - nx, y2 - ny);
+    ctx.stroke();
+    ctx.strokeStyle = '#fef3c7'; ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x1 + nx - 0.8, y1 + ny - 0.8); ctx.lineTo(x2 + nx - 0.8, y2 + ny - 0.8);
+    ctx.moveTo(x1 - nx - 0.8, y1 - ny - 0.8); ctx.lineTo(x2 - nx - 0.8, y2 - ny - 0.8);
+    ctx.stroke();
+
+    // Rope lashing knots at joints
+    ctx.fillStyle = '#fef08a';
+    for (let i = 1; i < rungs; i++) {
+      const t = i / rungs, rx = x1 + dx * t, ry = y1 + dy * t;
+      ctx.beginPath(); ctx.arc(rx + nx, ry + ny, 2.2, 0, Math.PI * 2); ctx.arc(rx - nx, ry - ny, 2.2, 0, Math.PI * 2); ctx.fill();
+    }
     ctx.restore();
   }
 
   function drawWhimsicalSnake(ctx, x1, y1, x2, y2, colorMain, colorStripe) {
-    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len, wave = Math.min(28, len * 0.22);
-    const c1x = x1 + dx * 0.33 + nx * wave, c1y = y1 + dy * 0.33 + ny * wave, c2x = x1 + dx * 0.66 - nx * wave, c2y = y1 + dy * 0.66 - ny * wave;
+    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len, wave = Math.min(30, len * 0.24);
+    const c1x = x1 + dx * 0.32 + nx * wave, c1y = y1 + dy * 0.32 + ny * wave;
+    const c2x = x1 + dx * 0.68 - nx * wave, c2y = y1 + dy * 0.68 - ny * wave;
+    const bezPt = (t) => {
+      const mt = 1 - t;
+      return {
+        x: mt * mt * mt * x1 + 3 * mt * mt * t * c1x + 3 * mt * t * t * c2x + t * t * t * x2,
+        y: mt * mt * mt * y1 + 3 * mt * mt * t * c1y + 3 * mt * t * t * c2y + t * t * t * y2
+      };
+    };
+
     ctx.save();
-    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 10; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(x1 + 2, y1 + 3); ctx.bezierCurveTo(c1x + 2, c1y + 3, c2x + 2, c2y + 3, x2 + 2, y2 + 3); ctx.stroke();
-    ctx.strokeStyle = colorMain; ctx.lineWidth = 8.5;
-    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.bezierCurveTo(c1x, c1y, c2x, c2y, x2, y2); ctx.stroke();
-    ctx.strokeStyle = colorStripe; ctx.lineWidth = 4.5; ctx.setLineDash([6, 8]);
-    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.bezierCurveTo(c1x, c1y, c2x, c2y, x2, y2); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = colorMain; ctx.beginPath(); ctx.arc(x1, y1, 7.5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x1 - 2.6, y1 - 2, 2.2, 0, Math.PI * 2); ctx.arc(x1 + 2.6, y1 - 2, 2.2, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(x1 - 2.6, y1 - 2, 1.1, 0, Math.PI * 2); ctx.arc(x1 + 2.6, y1 - 2, 1.1, 0, Math.PI * 2); ctx.fill();
+    // Cast shadow under curved body
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.38)'; ctx.lineWidth = 11.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x1 + 3, y1 + 4.5); ctx.bezierCurveTo(c1x + 3, c1y + 4.5, c2x + 3, c2y + 4.5, x2 + 3, y2 + 4.5); ctx.stroke();
+
+    // Tapered hand-painted snake body segments (thick near head, slim at tail)
+    const segs = 22;
+    for (let i = segs - 1; i >= 0; i--) {
+      const t0 = i / segs, t1 = (i + 1) / segs;
+      const p0 = bezPt(t0), p1 = bezPt(t1);
+      const wBody = 10.5 * (1 - t0 * 0.62);
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = wBody + 2.4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+      ctx.strokeStyle = i % 2 === 0 ? colorMain : colorStripe; ctx.lineWidth = wBody;
+      ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+      // Glossy dorsal ridge highlight
+      ctx.strokeStyle = 'rgba(255,255,255,0.34)'; ctx.lineWidth = Math.max(1.2, wBody * 0.28);
+      ctx.beginPath(); ctx.moveTo(p0.x - 1, p0.y - 1.2); ctx.lineTo(p1.x - 1, p1.y - 1.2); ctx.stroke();
+    }
+
+    // Expressive cartoon snake head oriented toward tail/forward curve
+    const headAng = Math.atan2(y1 - c1y, x1 - c1x);
+    ctx.translate(x1, y1); ctx.rotate(headAng);
+    // Red forked tongue
+    ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(13, 0); ctx.lineTo(16, -2.8); ctx.moveTo(13, 0); ctx.lineTo(16, 2.8); ctx.stroke();
+    // Rounded sculpted head
+    ctx.fillStyle = colorMain; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.ellipse(0, 0, 9.5, 7.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // Big cartoon eyes with white glint
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(2.2, -3.4, 2.7, 0, Math.PI * 2); ctx.arc(2.2, 3.4, 2.7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath(); ctx.arc(3.0, -3.4, 1.35, 0, Math.PI * 2); ctx.arc(3.0, 3.4, 1.35, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(2.3, -4.1, 0.65, 0, Math.PI * 2); ctx.arc(2.3, 2.7, 0.65, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 
   function drawDiceFace(ctx, x, y, size, val, angle = 0) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
-    ctx.fillStyle = 'rgba(0,0,0,0.42)'; drawRoundedRect(ctx, -size / 2 + 2, -size / 2 + 4, size, size, size * 0.22); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.48)'; drawRoundedRect(ctx, -size / 2 + 2.5, -size / 2 + 5, size, size, size * 0.24); ctx.fill();
     const g = ctx.createLinearGradient(-size / 2, -size / 2, size / 2, size / 2);
-    g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#e2e8f0');
-    ctx.fillStyle = g; drawRoundedRect(ctx, -size / 2, -size / 2, size, size, size * 0.22); ctx.fill();
-    ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2; ctx.stroke();
+    g.addColorStop(0, '#ffffff'); g.addColorStop(0.65, '#f1f5f9'); g.addColorStop(1, '#cbd5e1');
+    ctx.fillStyle = g; drawRoundedRect(ctx, -size / 2, -size / 2, size, size, size * 0.24); ctx.fill();
+    ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2; ctx.stroke();
+    // Glossy inner bevel highlight
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.4;
+    drawRoundedRect(ctx, -size / 2 + 2, -size / 2 + 2, size - 4, size - 4, size * 0.2); ctx.stroke();
     const pips = {
       1: [[0, 0]], 2: [[-0.26, -0.26], [0.26, 0.26]], 3: [[-0.26, -0.26], [0, 0], [0.26, 0.26]],
       4: [[-0.26, -0.26], [0.26, -0.26], [-0.26, 0.26], [0.26, 0.26]],
@@ -649,35 +789,107 @@
       6: [[-0.26, -0.28], [0.26, -0.28], [-0.26, 0], [0.26, 0], [-0.26, 0.28], [0.26, 0.28]]
     }[val || 1];
     ctx.fillStyle = (val === 1 || val === 4) ? '#dc2626' : '#0f172a';
-    pips.forEach(([px, py]) => { ctx.beginPath(); ctx.arc(px * size, py * size, size * (val === 1 ? 0.13 : 0.095), 0, Math.PI * 2); ctx.fill(); });
+    pips.forEach(([px, py]) => {
+      const pr = size * (val === 1 ? 0.135 : 0.095);
+      ctx.beginPath(); ctx.arc(px * size, py * size, pr, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.beginPath(); ctx.arc(px * size - pr * 0.25, py * size - pr * 0.25, pr * 0.3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = (val === 1 || val === 4) ? '#dc2626' : '#0f172a';
+    });
     ctx.restore();
   }
 
   function drawSnakesLaddersBoard(ctx, st, now, env) {
     const { cellSize, boardPad, cellCenter, slAnim } = env;
     const w = boardPad * 2 + 6 * cellSize, h = boardPad * 2 + 6 * cellSize;
-    ctx.fillStyle = '#3b240b'; ctx.fillRect(0, 0, w, h);
 
-    const palette = ['#fef3c7', '#dcfce7', '#e0f2fe', '#fce7f3', '#ede9fe'];
-    for (let tile = 1; tile <= 36; tile++) {
-      const { c, r } = slTileToGrid(tile), x = boardPad + c * cellSize, y = boardPad + r * cellSize;
-      ctx.fillStyle = tile === 36 ? '#fde047' : (tile === 1 ? '#bbf7d0' : palette[(tile - 1) % palette.length]);
-      ctx.fillRect(x + 1, y + 1, cellSize - 2, cellSize - 2);
-      ctx.strokeStyle = 'rgba(120, 53, 15, 0.25)'; ctx.lineWidth = 1.2; ctx.strokeRect(x + 1, y + 1, cellSize - 2, cellSize - 2);
-      ctx.fillStyle = tile === 36 ? '#92400e' : 'rgba(51, 65, 85, 0.72)';
-      ctx.font = `900 ${Math.max(9.5, Math.floor(cellSize * 0.22))}px ${FONT_STACK}`;
-      ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(String(tile), x + 4, y + 3);
-      if (tile === 36) { ctx.font = `900 ${Math.max(16, Math.floor(cellSize * 0.45))}px ${FONT_STACK}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🏆', x + cellSize / 2, y + cellSize * 0.56); }
-      else if (tile === 1) { ctx.fillStyle = '#15803d'; ctx.font = `900 ${Math.max(9, Math.floor(cellSize * 0.2))}px ${FONT_STACK}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText('起點', x + cellSize / 2, y + cellSize - 3); }
+    // 1. Full-bleed Switch Storybook Fantasy Adventure Island Map (WebP)
+    const islandImg = getAsset('board_snakes');
+    if (islandImg) {
+      drawCoverImage(ctx, islandImg, 0, 0, w, h, 1);
+      // Warm wooden storybook frame border
+      ctx.save();
+      ctx.strokeStyle = 'rgba(120, 53, 15, 0.72)'; ctx.lineWidth = Math.max(4, boardPad * 0.65);
+      ctx.strokeRect(2, 2, w - 4, h - 4);
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.52)'; ctx.lineWidth = 1.6;
+      drawRoundedRect(ctx, boardPad - 2, boardPad - 2, 6 * cellSize + 4, 6 * cellSize + 4, 10); ctx.stroke();
+      ctx.restore();
+    } else {
+      ctx.fillStyle = '#3b240b'; ctx.fillRect(0, 0, w, h);
     }
 
+    // 2. Winding dotted golden adventure trail connecting 1 → 36
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 251, 235, 0.58)'; ctx.lineWidth = Math.max(2.2, cellSize * 0.055);
+    ctx.setLineDash([5, 6]); ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let tile = 1; tile <= 36; tile++) {
+      const g = slTileToGrid(tile), pt = cellCenter(g.c, g.r);
+      if (tile === 1) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore();
+
+    // 3. Integrated Storybook Stepping-Stone Tiles (let the island art shine through!)
+    for (let tile = 1; tile <= 36; tile++) {
+      const { c, r } = slTileToGrid(tile), x = boardPad + c * cellSize, y = boardPad + r * cellSize;
+      const isGoal = tile === 36, isStart = tile === 1;
+      const hasLadder = Boolean(SL_LADDERS[tile]);
+      const hasSnake = Boolean(SL_SNAKES[tile]);
+
+      ctx.save();
+      drawRoundedRect(ctx, x + 2.5, y + 2.5, cellSize - 5, cellSize - 5, Math.max(7, cellSize * 0.16));
+      if (isGoal) {
+        const gg = ctx.createRadialGradient(x + cellSize / 2, y + cellSize / 2, 2, x + cellSize / 2, y + cellSize / 2, cellSize * 0.58);
+        gg.addColorStop(0, 'rgba(254, 240, 138, 0.92)'); gg.addColorStop(1, 'rgba(217, 119, 6, 0.84)');
+        ctx.fillStyle = gg; ctx.fill();
+        ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2.4; ctx.stroke();
+      } else if (isStart) {
+        ctx.fillStyle = 'rgba(187, 247, 208, 0.78)'; ctx.fill();
+        ctx.strokeStyle = '#15803d'; ctx.lineWidth = 2.2; ctx.stroke();
+      } else {
+        // Translucent parchment tile letting rivers, bridges, forest & castle show clearly
+        ctx.fillStyle = islandImg
+          ? (hasLadder ? 'rgba(254, 249, 195, 0.42)' : (hasSnake ? 'rgba(254, 226, 226, 0.36)' : 'rgba(255, 251, 235, 0.28)'))
+          : 'rgba(254, 243, 199, 0.9)';
+        ctx.fill();
+        ctx.strokeStyle = hasLadder ? 'rgba(217, 119, 6, 0.65)' : (hasSnake ? 'rgba(220, 38, 38, 0.55)' : 'rgba(255, 251, 235, 0.52)');
+        ctx.lineWidth = 1.3; ctx.stroke();
+      }
+
+      // Crisp wooden-coin number badge in top-left corner of each stepping stone
+      const badgeR = Math.max(8, cellSize * 0.175);
+      const bx = x + 4.5 + badgeR * 0.72, by = y + 4.5 + badgeR * 0.72;
+      ctx.fillStyle = isGoal ? '#92400e' : (isStart ? '#15803d' : 'rgba(28, 19, 12, 0.76)');
+      ctx.beginPath(); ctx.arc(bx, by, badgeR * 0.78, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = isGoal ? '#fef08a' : 'rgba(254, 243, 199, 0.65)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = '#fffbeb';
+      ctx.font = `900 ${Math.max(8.5, Math.floor(cellSize * 0.185))}px ${FONT_STACK}`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(tile), bx, by + 0.5);
+
+      if (isGoal) {
+        ctx.font = `900 ${Math.max(16, Math.floor(cellSize * 0.44))}px ${FONT_STACK}`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('👑', x + cellSize * 0.54, y + cellSize * 0.58);
+      } else if (isStart) {
+        ctx.fillStyle = '#14532d';
+        ctx.font = `900 ${Math.max(9, Math.floor(cellSize * 0.2))}px ${FONT_STACK}`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        ctx.fillText('出發', x + cellSize / 2, y + cellSize - 4);
+      }
+      ctx.restore();
+    }
+
+    // 4. 3D Wooden Ladders
     Object.keys(SL_LADDERS).forEach(fromStr => {
       const a = slTileToGrid(Number(fromStr)), b = slTileToGrid(SL_LADDERS[fromStr]);
       const p1 = cellCenter(a.c, a.r), p2 = cellCenter(b.c, b.r);
       drawWoodenLadder(ctx, p1.x, p1.y, p2.x, p2.y, Math.max(11, cellSize * 0.24));
     });
 
-    const snakeCols = [['#16a34a', '#bbf7d0'], ['#9333ea', '#e9d5ff'], ['#ea580c', '#fed7aa'], ['#0891b2', '#cffafe'], ['#db2777', '#fbcfe8']];
+    // 5. Hand-Painted Cartoon Snakes
+    const snakeCols = [['#16a34a', '#86efac'], ['#9333ea', '#d8b4fe'], ['#ea580c', '#fdba74'], ['#0891b2', '#67e8f9'], ['#db2777', '#f9a8d4']];
     Object.keys(SL_SNAKES).forEach((fromStr, idx) => {
       const a = slTileToGrid(Number(fromStr)), b = slTileToGrid(SL_SNAKES[fromStr]);
       const p1 = cellCenter(a.c, a.r), p2 = cellCenter(b.c, b.r);
@@ -685,8 +897,8 @@
       drawWhimsicalSnake(ctx, p1.x, p1.y, p2.x, p2.y, c1, c2);
     });
 
-    // Neat 5-position tile offsets so up to 5 pawns never collide!
-    const offsets5 = [[-0.24, 0.16], [0.24, 0.16], [0, -0.2], [-0.24, -0.18], [0.24, -0.18]];
+    // 6. 3D Board-Game Figurine Pawns (Pedestal + Glossy Head + Parabolic Hop)
+    const offsets5 = [[-0.23, 0.17], [0.23, 0.17], [0, -0.18], [-0.23, -0.17], [0.23, -0.17]];
     const profiles = FCS.getProfiles();
     for (let i = 0; i < st.playerCount; i++) {
       let px, py, lift = 0;
@@ -695,22 +907,44 @@
         const a = slTileToGrid(slAnim.fromTile), b = slTileToGrid(slAnim.toTile);
         const p1 = cellCenter(a.c, a.r), p2 = cellCenter(b.c, b.r);
         px = p1.x + (p2.x - p1.x) * t; py = p1.y + (p2.y - p1.y) * t;
-        lift = slAnim.isHop ? Math.sin(t * Math.PI) * cellSize * 0.34 : 0;
+        lift = slAnim.isHop ? Math.sin(t * Math.PI) * cellSize * 0.42 : 0;
       } else {
         const g = slTileToGrid(st.positions[i]), pt = cellCenter(g.c, g.r);
         const off = offsets5[i] || [0, 0];
         px = pt.x + off[0] * cellSize; py = pt.y + off[1] * cellSize;
       }
-      const pr = cellSize * (st.playerCount >= 4 ? 0.22 : 0.25);
+      const pr = cellSize * (st.playerCount >= 4 ? 0.21 : 0.24);
       const pl = PARTY_PLAYERS[i % PARTY_PLAYERS.length];
-      ctx.save(); ctx.translate(px, py - lift);
-      ctx.fillStyle = 'rgba(0,0,0,0.36)'; ctx.beginPath(); ctx.ellipse(0, pr * 0.65 + lift * 0.5, pr * 0.8, pr * 0.34, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = pl.color; ctx.strokeStyle = i === st.turn ? '#fde047' : '#ffffff'; ctx.lineWidth = i === st.turn ? 3 : 2;
-      ctx.beginPath(); ctx.arc(0, 0, pr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.save(); ctx.translate(px, py);
+      // Ground shadow shrinks as pawn hops higher
+      const shScale = Math.max(0.55, 1 - lift / (cellSize * 0.9));
+      ctx.fillStyle = 'rgba(0,0,0,0.44)';
+      ctx.beginPath(); ctx.ellipse(0, pr * 0.62, pr * 0.92 * shScale, pr * 0.36 * shScale, 0, 0, Math.PI * 2); ctx.fill();
+
+      ctx.translate(0, -lift);
+      // Sculpted 3D pawn body pedestal
+      const bodyG = ctx.createLinearGradient(-pr, 0, pr, 0);
+      bodyG.addColorStop(0, pl.hexLight); bodyG.addColorStop(0.45, pl.color); bodyG.addColorStop(1, pl.hexDark);
+      ctx.fillStyle = bodyG;
+      ctx.beginPath();
+      ctx.moveTo(-pr * 0.72, pr * 0.56);
+      ctx.quadraticCurveTo(-pr * 0.55, -pr * 0.1, 0, -pr * 0.2);
+      ctx.quadraticCurveTo(pr * 0.55, -pr * 0.1, pr * 0.72, pr * 0.56);
+      ctx.quadraticCurveTo(0, pr * 0.76, -pr * 0.72, pr * 0.56);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = i === st.turn ? '#fde047' : 'rgba(255,255,255,0.72)'; ctx.lineWidth = i === st.turn ? 2.4 : 1.3; ctx.stroke();
+
+      // Glossy spherical figurine head
+      const headG = ctx.createRadialGradient(-pr * 0.25, -pr * 0.58, 1, 0, -pr * 0.35, pr * 0.78);
+      headG.addColorStop(0, pl.hexLight); headG.addColorStop(0.45, pl.color); headG.addColorStop(1, pl.hexDark);
+      ctx.fillStyle = headG;
+      ctx.beginPath(); ctx.arc(0, -pr * 0.32, pr * 0.74, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = i === st.turn ? '#fde047' : '#ffffff'; ctx.lineWidth = i === st.turn ? 2.6 : 1.6; ctx.stroke();
+
       const slotKey = `p${i + 1}`;
       const av = (profiles[slotKey] && profiles[slotKey].avatar) || pl.initial;
-      ctx.font = `900 ${Math.max(10, Math.floor(pr * 1.15))}px ${FONT_STACK}`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(av, 0, 1);
+      ctx.font = `900 ${Math.max(9.5, Math.floor(pr * 0.92))}px ${FONT_STACK}`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(av, 0, -pr * 0.3);
       ctx.restore();
     }
 
@@ -718,114 +952,321 @@
       const t = Math.min(1, (now - slAnim.startTime) / slAnim.diceDur);
       const showVal = t < 0.85 ? (1 + (Math.floor(now / 55) % 6)) : slAnim.diceVal;
       const spin = t < 0.85 ? Math.sin(now * 0.03) * 0.42 : 0;
-      const bounce = Math.abs(Math.sin(t * Math.PI * 2.5)) * 16 * (1 - t);
+      const bounce = Math.abs(Math.sin(t * Math.PI * 2.5)) * 18 * (1 - t);
       drawDiceFace(ctx, w / 2, h / 2 - bounce, Math.min(68, cellSize * 1.25), showVal, spin);
     } else if (st.lastDice) {
       drawDiceFace(ctx, w - boardPad - 20, boardPad + 20, 32, st.lastDice, 0);
     }
   }
 
-  // ==================== 15. 迷你親子飛行棋 (LUDO EXPRESS — 2–4P) ====================
+  // ==================== 15. 迷你親子飛行棋 (LUDO EXPRESS — v4.0 CLASSIC HK AEROPLANE CHESS) ====================
+  function drawMiniPlaneWatermark(ctx, x, y, size, color, angle = -Math.PI / 4) {
+    ctx.save();
+    ctx.translate(x, y); ctx.rotate(angle);
+    ctx.fillStyle = color;
+    const s = size;
+    ctx.beginPath();
+    ctx.moveTo(0, -s * 0.9);
+    ctx.lineTo(s * 0.22, -s * 0.2);
+    ctx.lineTo(s * 0.9, s * 0.15);
+    ctx.lineTo(s * 0.9, s * 0.36);
+    ctx.lineTo(s * 0.2, s * 0.2);
+    ctx.lineTo(s * 0.16, s * 0.65);
+    ctx.lineTo(s * 0.46, s * 0.84);
+    ctx.lineTo(s * 0.46, s * 0.95);
+    ctx.lineTo(0, s * 0.8);
+    ctx.lineTo(-s * 0.46, s * 0.95);
+    ctx.lineTo(-s * 0.46, s * 0.84);
+    ctx.lineTo(-s * 0.16, s * 0.65);
+    ctx.lineTo(-s * 0.2, s * 0.2);
+    ctx.lineTo(-s * 0.9, s * 0.36);
+    ctx.lineTo(-s * 0.9, s * 0.15);
+    ctx.lineTo(-s * 0.22, -s * 0.2);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawLudoFighterPlane(ctx, px, py, rad, pl, slotNum, headingAngle, isCanPick, isHint, pulse, now) {
+    ctx.save();
+    ctx.translate(px, py - (isCanPick ? pulse * 5 : 0));
+
+    // Cast ground shadow
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
+    ctx.beginPath(); ctx.ellipse(2, rad * 0.58 + (isCanPick ? pulse * 3 : 0), rad * 0.88, rad * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Pulsing selection/hint radar ring
+    if (isCanPick || isHint) {
+      ctx.strokeStyle = isHint ? '#22d3ee' : '#fde047'; ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.arc(0, 0, rad + 4, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    // 3D Base Token Disc (subtle beveled enamel collar)
+    const baseG = ctx.createRadialGradient(-rad * 0.25, -rad * 0.25, 2, 0, 0, rad);
+    baseG.addColorStop(0, '#ffffff'); baseG.addColorStop(0.55, pl.hexLight); baseG.addColorStop(1, pl.color);
+    ctx.fillStyle = baseG;
+    ctx.beginPath(); ctx.arc(0, 0, rad * 0.92, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = pl.hexDark; ctx.lineWidth = 1.6; ctx.stroke();
+
+    // 3D Sculpted Miniature Propeller Fighter Plane (pointing along flight heading!)
+    ctx.save();
+    ctx.rotate(headingAngle);
+    const s = rad * 0.96;
+
+    // Propeller spinning blur arc at nose
+    if (animOn()) {
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)'; ctx.lineWidth = 1.8;
+      const propW = s * (0.28 + 0.1 * Math.sin(now * 0.045));
+      ctx.beginPath(); ctx.moveTo(-propW, -s * 0.92); ctx.lineTo(propW, -s * 0.92); ctx.stroke();
+    }
+
+    // Swept main wings & tail stabilizer with 3D metallic gradient
+    const wingG = ctx.createLinearGradient(-s, 0, s, 0);
+    wingG.addColorStop(0, pl.hexDark); wingG.addColorStop(0.42, pl.color); wingG.addColorStop(0.58, pl.hexLight); wingG.addColorStop(1, pl.hexDark);
+    ctx.fillStyle = wingG;
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(0, -s * 0.88);
+    ctx.quadraticCurveTo(s * 0.2, -s * 0.55, s * 0.22, -s * 0.2);
+    ctx.lineTo(s * 0.92, s * 0.14);
+    ctx.lineTo(s * 0.88, s * 0.36);
+    ctx.lineTo(s * 0.2, s * 0.22);
+    ctx.lineTo(s * 0.15, s * 0.62);
+    ctx.lineTo(s * 0.45, s * 0.82);
+    ctx.lineTo(s * 0.42, s * 0.94);
+    ctx.lineTo(0, s * 0.78);
+    ctx.lineTo(-s * 0.42, s * 0.94);
+    ctx.lineTo(-s * 0.45, s * 0.82);
+    ctx.lineTo(-s * 0.15, s * 0.62);
+    ctx.lineTo(-s * 0.2, s * 0.22);
+    ctx.lineTo(-s * 0.88, s * 0.36);
+    ctx.lineTo(-s * 0.92, s * 0.14);
+    ctx.lineTo(-s * 0.22, -s * 0.2);
+    ctx.quadraticCurveTo(-s * 0.2, -s * 0.55, 0, -s * 0.88);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+
+    // Glossy glass cockpit canopy
+    const cockG = ctx.createRadialGradient(-s * 0.04, -s * 0.22, 0.5, 0, -s * 0.14, s * 0.26);
+    cockG.addColorStop(0, '#e0f2fe'); cockG.addColorStop(0.55, '#0284c7'); cockG.addColorStop(1, '#0f172a');
+    ctx.fillStyle = cockG;
+    ctx.beginPath(); ctx.ellipse(0, -s * 0.16, s * 0.13, s * 0.26, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // Crisp Plane Number Mini Badge (1 or 2)
+    ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(rad * 0.66, -rad * 0.62, rad * 0.34, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = '#fef08a'; ctx.font = `900 ${Math.max(8, Math.floor(rad * 0.46))}px ${FONT_STACK}`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(slotNum), rad * 0.66, -rad * 0.6);
+    ctx.restore();
+  }
+
+  function ludoPlaneHeading(plane) {
+    if (plane.progress < 0) {
+      // Face toward runway launch from hangar
+      return [-Math.PI / 4, Math.PI * 0.75, Math.PI * 0.75, -Math.PI * 0.75][plane.quad] || 0;
+    }
+    if (plane.progress <= 31) {
+      const curIdx = (LUDO_START_IDX[plane.quad] + plane.progress) % 32;
+      const nxtIdx = (curIdx + 1) % 32;
+      const a = LUDO_TRACK[curIdx], b = LUDO_TRACK[nxtIdx];
+      return Math.atan2(b[1] - a[1], b[0] - a[0]) + Math.PI / 2;
+    }
+    const rAngles = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+    return rAngles[plane.quad] || 0;
+  }
+
   function drawLudoBoard(ctx, st, now, env) {
     const { cellSize, boardPad, cellCenter, ludoDiceAnim } = env;
     const w = boardPad * 2 + 9 * cellSize, h = boardPad * 2 + 9 * cellSize;
     ludoHitZones = [];
 
-    // Sky-and-parchment airport board backdrop
-    const bg = ctx.createLinearGradient(0, 0, w, h);
-    bg.addColorStop(0, '#f8fafc'); bg.addColorStop(1, '#e2e8f0');
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    // 1. Classic Hong Kong Vintage Aviation Chart Paper Backdrop (WebP)
+    const ludoBg = getAsset('board_ludo');
+    if (ludoBg) {
+      drawCoverImage(ctx, ludoBg, 0, 0, w, h, 1);
+      // Printed retro board double frame border
+      ctx.save();
+      ctx.strokeStyle = 'rgba(30, 58, 138, 0.38)'; ctx.lineWidth = 2.5;
+      drawRoundedRect(ctx, 3, 3, w - 6, h - 6, 10); ctx.stroke();
+      ctx.restore();
+    } else {
+      const bg = ctx.createLinearGradient(0, 0, w, h);
+      bg.addColorStop(0, '#fdfbf4'); bg.addColorStop(1, '#e8eef5');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    }
 
-    // 4 Corner Hangars (3×3 each)
+    // 2. Inner 4-Color Dashed Shortcut Flight Lines (Classic HK Aeroplane Chess!)
+    const shortcutPairs = [
+      { quad: 0, from: [3, 5], to: [5, 5], col: PARTY_PLAYERS[0].color },
+      { quad: 1, from: [3, 3], to: [3, 5], col: PARTY_PLAYERS[1].color },
+      { quad: 2, from: [5, 3], to: [3, 3], col: PARTY_PLAYERS[2].color },
+      { quad: 3, from: [5, 5], to: [5, 3], col: PARTY_PLAYERS[3].color }
+    ];
+    shortcutPairs.forEach(sp => {
+      const p1 = cellCenter(sp.from[0], sp.from[1]), p2 = cellCenter(sp.to[0], sp.to[1]);
+      ctx.save();
+      ctx.strokeStyle = sp.col; ctx.globalAlpha = 0.55; ctx.lineWidth = Math.max(2.4, cellSize * 0.065);
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+      ctx.setLineDash([]);
+      // Midpoint shortcut chevron arrow
+      const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2, ang = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+      ctx.translate(mx, my); ctx.rotate(ang);
+      ctx.fillStyle = sp.col; ctx.globalAlpha = 0.78;
+      ctx.beginPath(); ctx.moveTo(5, 0); ctx.lineTo(-4, -4.5); ctx.lineTo(-4, 4.5); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    });
+
+    // 3. 4 Corner Hangars (3×3 each) — Authentic HK Aeroplane Chess Airport Apron
     const hangarRects = [
-      { quad: 0, c: 0, r: 6 }, // Bottom-Left
-      { quad: 1, c: 0, r: 0 }, // Top-Left
-      { quad: 2, c: 6, r: 0 }, // Top-Right
-      { quad: 3, c: 6, r: 6 }  // Bottom-Right
+      { quad: 0, c: 0, r: 6, launch: [3, 8] }, // Bottom-Left (Red)
+      { quad: 1, c: 0, r: 0, launch: [0, 3] }, // Top-Left (Blue)
+      { quad: 2, c: 6, r: 0, launch: [5, 0] }, // Top-Right (Green)
+      { quad: 3, c: 6, r: 6, launch: [8, 5] }  // Bottom-Right (Amber)
     ];
     hangarRects.forEach(hr => {
       const ownerIdx = st.quadrants.indexOf(hr.quad);
       const pl = ownerIdx >= 0 ? PARTY_PLAYERS[ownerIdx] : { color: '#94a3b8', hexLight: '#f1f5f9', hexDark: '#475569', name: '空置' };
       const x = boardPad + hr.c * cellSize + 3, y = boardPad + hr.r * cellSize + 3, side = 3 * cellSize - 6;
       ctx.save();
-      drawRoundedRect(ctx, x, y, side, side, 12);
-      ctx.fillStyle = ownerIdx >= 0 ? pl.hexLight : '#e2e8f0'; ctx.fill();
-      ctx.strokeStyle = pl.color; ctx.lineWidth = ownerIdx === st.turn ? 3.5 : 2; ctx.stroke();
+      // Drop shadow under hangar apron
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.16)';
+      drawRoundedRect(ctx, x + 2, y + 3, side, side, 13); ctx.fill();
 
-      // Hangar title
-      ctx.fillStyle = pl.hexDark; ctx.font = `900 ${Math.max(10, Math.floor(cellSize * 0.28))}px ${FONT_STACK}`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      ctx.fillText(ownerIdx >= 0 ? `${pl.name}機場` : '未啟用', x + side / 2, y + 6);
+      // Hangar base card
+      drawRoundedRect(ctx, x, y, side, side, 13);
+      const hg = ctx.createLinearGradient(x, y, x + side, y + side);
+      hg.addColorStop(0, ownerIdx >= 0 ? '#ffffff' : '#f1f5f9');
+      hg.addColorStop(1, ownerIdx >= 0 ? pl.hexLight : '#e2e8f0');
+      ctx.fillStyle = hg; ctx.fill();
+      ctx.strokeStyle = pl.color; ctx.lineWidth = ownerIdx === st.turn ? 3.6 : 2.2; ctx.stroke();
 
-      // 2 Hangar parking pads
+      // Inner dashed airport perimeter markings
+      drawRoundedRect(ctx, x + 5, y + 5, side - 10, side - 10, 9);
+      ctx.strokeStyle = pl.color; ctx.globalAlpha = 0.28; ctx.lineWidth = 1.2; ctx.setLineDash([4, 3]); ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+
+      // Hangar banner pill
+      const bh = Math.max(16, cellSize * 0.42);
+      drawRoundedRect(ctx, x + 10, y + 6, side - 20, bh, 999);
+      ctx.fillStyle = ownerIdx >= 0 ? pl.color : '#94a3b8'; ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.font = `900 ${Math.max(9.5, Math.floor(cellSize * 0.24))}px ${FONT_STACK}`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(ownerIdx >= 0 ? `✈ ${pl.name}停機坪` : '未啟用機場', x + side / 2, y + 6 + bh / 2 + 0.5);
+
+      // 2 Runway Parking Pads with crosshairs
       if (ownerIdx >= 0) {
-        LUDO_HANGARS[hr.quad].forEach(([hc, hrw]) => {
+        LUDO_HANGARS[hr.quad].forEach(([hc, hrw], slotIdx) => {
           const pt = cellCenter(hc, hrw);
-          ctx.fillStyle = '#ffffff'; ctx.strokeStyle = pl.color; ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.arc(pt.x, pt.y, cellSize * 0.36, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          const pr = cellSize * 0.39;
+          ctx.fillStyle = '#ffffff'; ctx.strokeStyle = pl.color; ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, pr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = pl.color; ctx.globalAlpha = 0.22; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, pr * 0.72, 0, Math.PI * 2); ctx.stroke();
+          ctx.globalAlpha = 0.22;
+          drawMiniPlaneWatermark(ctx, pt.x, pt.y, pr * 0.58, pl.color, ludoPlaneHeading({ progress: -1, quad: hr.quad }));
+          ctx.globalAlpha = 1;
         });
+        // Painted takeoff arrow pointing toward launch square
+        const lp = cellCenter(hr.launch[0], hr.launch[1]);
+        const hx = x + side / 2, hy = y + side / 2;
+        const ang = Math.atan2(lp.y - hy, lp.x - hx);
+        const ax = hx + Math.cos(ang) * (side * 0.44), ay = hy + Math.sin(ang) * (side * 0.44);
+        ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang);
+        ctx.fillStyle = pl.color;
+        ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-4, -4.5); ctx.lineTo(-4, 4.5); ctx.closePath(); ctx.fill();
+        ctx.restore();
       }
       ctx.restore();
     });
 
-    // 32 Outer Flight Track Tiles
+    // 4. 32 Outer Flight Track Tiles (Classic 4-Color Alternating Aviation Cells)
     LUDO_TRACK.forEach(([c, r], idx) => {
       const x = boardPad + c * cellSize, y = boardPad + r * cellSize;
       const tCol = ludoTileColor(idx);
       const pl = PARTY_PLAYERS[tCol];
-      ctx.save();
-      drawRoundedRect(ctx, x + 1.5, y + 1.5, cellSize - 3, cellSize - 3, 6);
-      ctx.fillStyle = pl.hexLight; ctx.fill();
-      ctx.strokeStyle = pl.color; ctx.lineWidth = 1.6; ctx.stroke();
+      const nxt = LUDO_TRACK[(idx + 1) % 32];
+      const tileAng = Math.atan2(nxt[1] - r, nxt[0] - c) + Math.PI / 2;
 
-      // Launch arrows on start tiles
+      ctx.save();
+      // Subtle 3D tile bevel shadow
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.14)';
+      drawRoundedRect(ctx, x + 2, y + 2.5, cellSize - 3, cellSize - 3, 6.5); ctx.fill();
+
+      drawRoundedRect(ctx, x + 1.4, y + 1.4, cellSize - 2.8, cellSize - 2.8, 6.5);
+      const tg = ctx.createLinearGradient(x, y, x, y + cellSize);
+      tg.addColorStop(0, '#ffffff'); tg.addColorStop(0.28, pl.hexLight); tg.addColorStop(1, pl.hexLight);
+      ctx.fillStyle = tg; ctx.fill();
+      ctx.strokeStyle = pl.color; ctx.lineWidth = 1.7; ctx.stroke();
+
       const startQuad = LUDO_START_IDX.indexOf(idx);
       if (startQuad >= 0 && st.quadrants.includes(startQuad)) {
-        ctx.fillStyle = pl.color; ctx.font = `900 ${Math.max(9, Math.floor(cellSize * 0.28))}px ${FONT_STACK}`;
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText('🛫', x + cellSize / 2, y + cellSize / 2);
+        // Bold Takeoff Pad Chevron!
+        ctx.fillStyle = pl.color;
+        drawRoundedRect(ctx, x + 4, y + 4, cellSize - 8, cellSize - 8, 5); ctx.fill();
+        drawMiniPlaneWatermark(ctx, x + cellSize / 2, y + cellSize / 2, cellSize * 0.28, '#ffffff', tileAng);
       } else {
-        // Subtle color star dot showing same-color jump capability
-        ctx.fillStyle = pl.color; ctx.globalAlpha = 0.28;
-        ctx.beginPath(); ctx.arc(x + cellSize / 2, y + cellSize / 2, cellSize * 0.14, 0, Math.PI * 2); ctx.fill();
+        // Embossed miniature airplane watermark oriented along the track
+        drawMiniPlaneWatermark(ctx, x + cellSize / 2, y + cellSize / 2, cellSize * 0.25, pl.color + '44', tileAng);
       }
       ctx.restore();
     });
 
-    // 4 Home Runways leading to Center Trophy (4,4)
+    // 5. 4 Illuminated Home Stretch Runways leading to Center Victory Star
+    const runwayAngles = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
     st.quadrants.forEach((quad, owner) => {
       const pl = PARTY_PLAYERS[owner];
       LUDO_RUNWAYS[quad].slice(0, 3).forEach(([c, r]) => {
         const x = boardPad + c * cellSize, y = boardPad + r * cellSize;
         ctx.save();
-        drawRoundedRect(ctx, x + 2, y + 2, cellSize - 4, cellSize - 4, 6);
-        ctx.fillStyle = pl.color; ctx.globalAlpha = 0.82; ctx.fill();
-        ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 1.4; ctx.stroke();
+        drawRoundedRect(ctx, x + 2, y + 2, cellSize - 4, cellSize - 4, 6.5);
+        const rg = ctx.createLinearGradient(x, y, x + cellSize, y + cellSize);
+        rg.addColorStop(0, pl.color); rg.addColorStop(1, pl.hexDark);
+        ctx.fillStyle = rg; ctx.fill();
+        ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 1.5; ctx.stroke();
+        // Runway guide chevron pointing to center
+        ctx.translate(x + cellSize / 2, y + cellSize / 2); ctx.rotate(runwayAngles[quad]);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-5, 3); ctx.lineTo(0, -3); ctx.lineTo(5, 3); ctx.stroke();
         ctx.restore();
       });
     });
 
-    // Center Finish Star Trophy (4,4)
+    // 6. Central Classic 4-Color Victory Star Base (4,4)
+    const cx0 = boardPad + 4 * cellSize + 1, cy0 = boardPad + 4 * cellSize + 1, cs0 = cellSize - 2;
     const cp = cellCenter(4, 4);
     ctx.save();
-    drawRoundedRect(ctx, boardPad + 4 * cellSize + 1, boardPad + 4 * cellSize + 1, cellSize - 2, cellSize - 2, 8);
-    const cg = ctx.createRadialGradient(cp.x, cp.y, 2, cp.x, cp.y, cellSize * 0.6);
-    cg.addColorStop(0, '#fef08a'); cg.addColorStop(1, '#d97706');
-    ctx.fillStyle = cg; ctx.fill();
-    ctx.font = `900 ${Math.max(15, Math.floor(cellSize * 0.52))}px ${FONT_STACK}`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('🏆', cp.x, cp.y + 1);
+    drawRoundedRect(ctx, cx0, cy0, cs0, cs0, 8); ctx.clip();
+    // 4 classic colored triangles meeting at center
+    const tris = [
+      [[cx0, cy0 + cs0], [cx0 + cs0, cy0 + cs0], [cp.x, cp.y], PARTY_PLAYERS[0].color], // Bottom Red
+      [[cx0, cy0], [cx0, cy0 + cs0], [cp.x, cp.y], PARTY_PLAYERS[1].color],             // Left Blue
+      [[cx0, cy0], [cx0 + cs0, cy0], [cp.x, cp.y], PARTY_PLAYERS[2].color],             // Top Green
+      [[cx0 + cs0, cy0], [cx0 + cs0, cy0 + cs0], [cp.x, cp.y], PARTY_PLAYERS[3].color]  // Right Amber
+    ];
+    tris.forEach(([pA, pB, pC, col]) => {
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.moveTo(pA[0], pA[1]); ctx.lineTo(pB[0], pB[1]); ctx.lineTo(pC[0], pC[1]); ctx.closePath(); ctx.fill();
+    });
+    // Central golden victory medallion
+    const mg = ctx.createRadialGradient(cp.x - 2, cp.y - 2, 1, cp.x, cp.y, cellSize * 0.32);
+    mg.addColorStop(0, '#fef9c3'); mg.addColorStop(0.6, '#facc15'); mg.addColorStop(1, '#b45309');
+    ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(cp.x, cp.y, cellSize * 0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.fillStyle = '#78350f'; ctx.font = `900 ${Math.max(11, Math.floor(cellSize * 0.32))}px ${FONT_STACK}`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('★', cp.x, cp.y + 0.5);
     ctx.restore();
+    drawRoundedRect(ctx, cx0, cy0, cs0, cs0, 8);
+    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2; ctx.stroke();
 
-    // Draw Planes!
+    // 7. 3D Shaded Propeller Fighter Planes!
     const movableIds = new Set(st.phase === 'choose' ? ludoGetMovablePlanes(st, st.turn, st.diceVal).map(p => p.id) : []);
     const pulse = animOn() ? (0.55 + 0.45 * Math.sin(now * 0.01)) : 0.92;
     const hintPlaneId = (FCS.hintMove && FCS.hintMove.game === 'ludo') ? FCS.hintMove.planeId : null;
 
-    // Group planes by grid key to offset stacked planes nicely
     const cellGroups = {};
     st.planes.forEach(p => {
-      if (p.progress >= 35) return; // already finished in trophy
+      if (p.progress >= 35) return;
       const g = ludoPlaneGridPos(p);
       const k = `${g.c},${g.r}`;
       if (!cellGroups[k]) cellGroups[k] = [];
@@ -837,33 +1278,13 @@
         const pt = cellCenter(g.c, g.r);
         const shift = arr.length > 1 ? ((idx - (arr.length - 1) / 2) * cellSize * 0.24) : 0;
         const px = pt.x + shift, py = pt.y + shift * 0.4;
-        const rad = cellSize * 0.36;
+        const rad = cellSize * 0.38;
         const pl = PARTY_PLAYERS[plane.owner];
         const canPick = movableIds.has(plane.id);
         const isHint = hintPlaneId === plane.id;
+        const heading = ludoPlaneHeading(plane);
 
-        ctx.save();
-        ctx.translate(px, py - (canPick ? pulse * 4 : 0));
-        ctx.fillStyle = 'rgba(0,0,0,0.34)'; ctx.beginPath(); ctx.ellipse(0, rad * 0.7, rad * 0.8, rad * 0.32, 0, 0, Math.PI * 2); ctx.fill();
-        if (canPick || isHint) {
-          ctx.strokeStyle = isHint ? '#22d3ee' : '#fde047'; ctx.lineWidth = 3.2;
-          ctx.beginPath(); ctx.arc(0, 0, rad + 3.5, 0, Math.PI * 2); ctx.stroke();
-        }
-        const pg = ctx.createRadialGradient(-rad * 0.3, -rad * 0.3, 2, 0, 0, rad);
-        pg.addColorStop(0, pl.hexLight); pg.addColorStop(0.45, pl.color); pg.addColorStop(1, pl.hexDark);
-        ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.stroke();
-
-        ctx.fillStyle = '#fff'; ctx.font = `900 ${Math.max(12, Math.floor(rad * 1.1))}px ${FONT_STACK}`;
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText('✈️', 0, 1);
-
-        // Plane number mini badge (1 or 2)
-        ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(rad * 0.65, -rad * 0.6, rad * 0.36, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#fef08a'; ctx.font = `900 ${Math.max(8, Math.floor(rad * 0.48))}px ${FONT_STACK}`;
-        ctx.fillText(String(plane.slot + 1), rad * 0.65, -rad * 0.58);
-        ctx.restore();
-
+        drawLudoFighterPlane(ctx, px, py, rad, pl, plane.slot + 1, heading, canPick, isHint, pulse, now);
         if (canPick) ludoHitZones.push({ planeId: plane.id, x: px, y: py, rad: rad * 1.4 });
       });
     });
@@ -873,7 +1294,7 @@
       const t = Math.min(1, (now - ludoDiceAnim.startTime) / ludoDiceAnim.dur);
       const showVal = t < 0.85 ? (1 + (Math.floor(now / 55) % 6)) : ludoDiceAnim.val;
       const spin = t < 0.85 ? Math.sin(now * 0.03) * 0.42 : 0;
-      const bounce = Math.abs(Math.sin(t * Math.PI * 2.5)) * 16 * (1 - t);
+      const bounce = Math.abs(Math.sin(t * Math.PI * 2.5)) * 18 * (1 - t);
       drawDiceFace(ctx, w / 2, h / 2 - bounce, Math.min(68, cellSize * 1.5), showVal, spin);
     } else if (st.diceVal) {
       drawDiceFace(ctx, w - boardPad - 20, boardPad + 20, 32, st.diceVal, 0);
