@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="親子棋館 v3.3.0" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#24160e" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <title>親子棋館 v3.3.0 — 二十二合一 AI 與全館 QR 多機聯動合集</title>
+  <link rel="stylesheet" href="css/theme.css" />
+</head>
+<body data-theme="warm-wood">
+  <div id="appShell" class="app-shell">
+
+    <!-- Floating Exit-Zoom Pill -->
+    <button id="btnExitZoomFloat" type="button" class="floating-exit-zoom" title="還原介面與雙方資訊">
+      ↙ 顯示介面
+    </button>
+
+    <!-- Top Toolbar (Zero-Overlap Responsive across all 4 screen sizes) -->
+    <header id="topBar" class="top-bar">
+      <div class="brand">
+        <button id="btnLobby" type="button" class="lobby-btn" title="打開棋館大廳首頁（22 款棋全支援 QR 聯機）">
+          🏠 <span class="lobby-btn-label">大廳</span>
+        </button>
+        <button id="btnTopP2P" type="button" class="lobby-btn p2p-top-btn js-open-p2p" title="一鍵開啟 QR Code 多機聯機（全館 22 款棋通用）">
+          📡 <span class="lobby-btn-label">聯機</span>
+        </button>
+        <div class="brand-info">
+          <h1 class="brand-title">親子棋館 <span class="ver-tag">v3.3.0</span></h1>
+          <p class="brand-sub" id="gameSubtitle">鬥獸棋 · 手繪叢林動物對決</p>
+        </div>
+      </div>
+
+      <div class="center-status">
+        <button id="btnModeSettings" type="button" class="mode-pill" title="切換對戰人數、真人／電腦座位與 5 級難度">
+          <span id="modePillText">👥 雙人</span>
+        </button>
+        <div id="turnBanner" class="turn-pill">
+          <span id="turnDot" class="turn-dot"></span>
+          <span id="turnText">輪到 紅方</span>
+        </div>
+        <div id="timerBox" class="timer-pill" title="今步已用時間">
+          <span>⏱</span>
+          <span id="moveTimerText">00:00</span>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="btnHint" type="button" class="btn btn-hint" title="電腦建議步法">💡 <span class="btn-label">建議</span></button>
+        <button id="btnUndo" type="button" class="btn" disabled title="悔棋">↩ <span class="btn-label">悔棋</span></button>
+        <button id="btnSaveLoad" type="button" class="btn btn-save" title="存檔／讀檔">💾 <span class="btn-label">存檔</span></button>
+        <button id="btnMusic" type="button" class="btn btn-music-on" title="背景音樂開關">🎵 <span class="btn-label">音樂開</span></button>
+        <button id="btnSound" type="button" class="btn btn-sfx-on" title="遊戲音效開關">🔊 <span class="btn-label">音效</span></button>
+        <button id="btnHub" type="button" class="btn btn-hub" title="設定／積分賽／頭像／成就／戰績／復盤">⚙️ <span class="btn-label">棋館</span></button>
+        <button id="btnBoardZoom" type="button" class="btn btn-zoom" title="全屏放大棋盤">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          <span class="btn-label">放大</span>
+        </button>
+        <button id="btnRules" type="button" class="btn" title="規則說明">📖 <span class="btn-label">規則</span></button>
+        <button id="btnRestart" type="button" class="btn btn-restart" title="重新開局">↻ <span class="btn-label">重玩</span></button>
+      </div>
+    </header>
+
+    <!-- Fold 7 Adaptive Workspace -->
+    <div class="workspace">
+
+      <!-- 22-Game Quick Navigation -->
+      <nav id="gameNav" class="game-nav" aria-label="二十二合一棋類選擇">
+        <button type="button" class="nav-item active" data-game="jungle"><span class="nav-icon">🦁</span><span>鬥獸棋</span></button>
+        <button type="button" class="nav-item" data-game="xiangqi"><span class="nav-icon">🏯</span><span>中國象棋</span></button>
+        <button type="button" class="nav-item" data-game="banqi"><span class="nav-icon">🎴</span><span>盲棋</span></button>
+        <button type="button" class="nav-item" data-game="chess"><span class="nav-icon">♟️</span><span>國際象棋</span></button>
+        <button type="button" class="nav-item" data-game="go"><span class="nav-icon">⚫</span><span>圍棋</span></button>
+        <button type="button" class="nav-item" data-game="othello"><span class="nav-icon">⚪</span><span>黑白棋</span></button>
+        <button type="button" class="nav-item" data-game="gomoku"><span class="nav-icon">⭕</span><span>五子棋</span></button>
+        <button type="button" class="nav-item" data-game="connect4"><span class="nav-icon">🔴</span><span>四子棋</span></button>
+        <button type="button" class="nav-item" data-game="lostcities"><span class="nav-icon">🏛️</span><span>失落城市</span></button>
+        <button type="button" class="nav-item" data-game="uno"><span class="nav-new-dot"></span><span class="nav-icon">🃏</span><span>彩虹接龍</span></button>
+        <button type="button" class="nav-item" data-game="quickdraw"><span class="nav-new-dot"></span><span class="nav-icon">🎨</span><span>你畫我估</span></button>
+        <button type="button" class="nav-item" data-game="minesweeper"><span class="nav-new-dot"></span><span class="nav-icon">💣</span><span>掃雷對決</span></button>
+        <button type="button" class="nav-item" data-game="battleship"><span class="nav-icon">🚢</span><span>海戰棋</span></button>
+        <button type="button" class="nav-item" data-game="guesswho"><span class="nav-icon">🕵️</span><span>猜猜是誰</span></button>
+        <button type="button" class="nav-item" data-game="junqi"><span class="nav-icon">🎖️</span><span>陸戰軍棋</span></button>
+        <button type="button" class="nav-item" data-game="mastermind"><span class="nav-icon">🔐</span><span>密碼破譯</span></button>
+        <button type="button" class="nav-item" data-game="dotsboxes"><span class="nav-icon">🟦</span><span>點格棋</span></button>
+        <button type="button" class="nav-item" data-game="checkers"><span class="nav-icon">👑</span><span>西洋跳棋</span></button>
+        <button type="button" class="nav-item" data-game="chinesecheckers"><span class="nav-icon">⭐</span><span>中國跳棋</span></button>
+        <button type="button" class="nav-item" data-game="gobblet"><span class="nav-icon">🪆</span><span>大食細</span></button>
+        <button type="button" class="nav-item" data-game="snakesladders"><span class="nav-icon">🎲</span><span>蛇梯棋</span></button>
+        <button type="button" class="nav-item" data-game="ludo"><span class="nav-icon">✈️</span><span>飛行棋</span></button>
+      </nav>
+
+      <!-- Main Arena -->
+      <main class="arena">
+
+        <!-- Top / P2 Player HUD -->
+        <aside id="p2Panel" class="player-card p2-card">
+          <div class="card-header">
+            <div class="side-title">
+              <span id="p2Avatar" class="side-avatar">🐼</span>
+              <span id="p2Dot" class="side-dot blue"></span>
+              <span id="p2Name">藍方</span>
+            </div>
+            <div class="card-meta">
+              <span id="p2LastTime" class="last-time hidden">上步 00:00</span>
+              <span id="p2Remain" class="remain-badge blue">剩 8</span>
+            </div>
+          </div>
+          <div class="lost-row">
+            <div class="lost-label">
+              <span id="p2TrayTitle">已失<span class="desktop-only">去的棋子</span>：</span>
+              <span id="p2LostCount" class="lost-count">0</span>
+            </div>
+            <div id="p2LostTray" class="lost-tray blue">
+              <span class="empty-lost">暫無失去棋子</span>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Center Maximized Board Stage -->
+        <section id="boardStage" class="board-stage">
+
+          <!-- Onboarding Quick Tip Bubble -->
+          <div id="tipBubble" class="tip-bubble hidden">
+            <div id="tipBubbleTitle" class="tip-bubble-title">💡 快速上手</div>
+            <div id="tipBubbleBody" class="tip-bubble-body"></div>
+            <div class="tip-bubble-actions">
+              <button id="btnTipMuteAll" type="button" class="tip-btn mute">不再提示</button>
+              <button id="btnTipOk" type="button" class="tip-btn ok">明白！</button>
+            </div>
+          </div>
+
+          <!-- Replay Control Bar -->
+          <div id="replayBar" class="replay-bar">
+            <button id="btnReplayFirst" type="button" class="replay-btn">⏮</button>
+            <button id="btnReplayPrev" type="button" class="replay-btn">◀</button>
+            <button id="btnReplayPlay" type="button" class="replay-btn">▶ 播放</button>
+            <button id="btnReplayNext" type="button" class="replay-btn">▶</button>
+            <button id="btnReplayLast" type="button" class="replay-btn">⏭</button>
+            <span id="replayStepText" class="replay-label">第 1 / 1 步</span>
+            <button id="btnReplayExit" type="button" class="replay-btn exit">✕ 退出復盤</button>
+          </div>
+
+          <!-- Game-Specific Subbars -->
+          <div id="goSubbar" class="go-subbar">
+            <button type="button" class="sub-pill active" data-gosize="9">9路</button>
+            <button type="button" class="sub-pill" data-gosize="13">13路</button>
+            <button type="button" class="sub-pill" data-gosize="19">19路</button>
+            <button id="btnGoPass" type="button" class="sub-pill pass-btn">虛手 (Pass)</button>
+          </div>
+
+          <div id="chessSubbar" class="go-subbar">
+            <button type="button" class="sub-pill active" data-chessstyle="3d">🗿 立體棋子</button>
+            <button type="button" class="sub-pill" data-chessstyle="flat">📐 平面棋子</button>
+          </div>
+
+          <div id="lcSubbar" class="go-subbar">
+            <button id="btnLcPlay" type="button" class="sub-pill lc-play" disabled>▶ 投入探險</button>
+            <button id="btnLcDiscard" type="button" class="sub-pill lc-discard" disabled>🗑 棄牌</button>
+            <button id="btnLcDrawDeck" type="button" class="sub-pill pass-btn" disabled>🃏 抽牌庫</button>
+            <button id="btnLcReveal" type="button" class="sub-pill lc-pass hidden">👁 顯示手牌</button>
+            <button type="button" class="sub-pill p2p-pill js-open-p2p">📡 雙機聯機</button>
+          </div>
+
+          <!-- 🚢 Battleship Subbar -->
+          <div id="bsSubbar" class="go-subbar">
+            <button id="btnBsRotate" type="button" class="sub-pill">🔄 旋轉軍艦</button>
+            <button id="btnBsRandom" type="button" class="sub-pill">🎲 隨機佈艦</button>
+            <button id="btnBsReady" type="button" class="sub-pill lc-play">✅ 準備就緒</button>
+            <button type="button" class="sub-pill p2p-pill js-open-p2p">📡 雙機聯機</button>
+          </div>
+
+          <!-- 🕵️ Guess Who Subbar + Incoming P2P Question Banner -->
+          <div id="gwSubbar" class="go-subbar gw-subbar">
+            <div id="gwQuestionChips" class="gw-q-strip"></div>
+            <div class="gw-action-row">
+              <button id="btnGwAccuse" type="button" class="sub-pill lc-discard">🎯 終極指認</button>
+              <button type="button" class="sub-pill p2p-pill js-open-p2p">📡 雙機聯機</button>
+            </div>
+          </div>
+          <div id="gwAnswerBanner" class="gw-answer-banner hidden">
+            <div id="gwAnswerPromptText" class="gw-answer-text">對方問：佢有冇戴眼鏡？</div>
+            <div id="gwAnswerSecretHint" class="gw-answer-hint"></div>
+            <div class="gw-answer-btns">
+              <button id="btnGwAnsYes" type="button" class="sub-pill lc-play">✅ 係！</button>
+              <button id="btnGwAnsNo" type="button" class="sub-pill lc-discard">❌ 唔係！</button>
+            </div>
+          </div>
+
+          <!-- 🎖️ Mini Junqi Subbar -->
+          <div id="jqSubbar" class="go-subbar">
+            <button id="btnJqRandom" type="button" class="sub-pill">🎲 隨機排陣</button>
+            <button id="btnJqReady" type="button" class="sub-pill lc-play">✅ 排陣完成開戰</button>
+            <button type="button" class="sub-pill p2p-pill js-open-p2p">📡 雙機聯機</button>
+          </div>
+
+          <!-- 🔐 Mastermind Subbar -->
+          <div id="mmSubbar" class="go-subbar mm-subbar">
+            <div id="mmPegButtons" class="mm-peg-row"></div>
+            <div class="mm-action-row">
+              <button id="btnMmBack" type="button" class="sub-pill">⌫ 退格</button>
+              <button id="btnMmRandom" type="button" class="sub-pill">🎲 隨機</button>
+              <button id="btnMmSubmit" type="button" class="sub-pill lc-play">✅ 鎖定密碼</button>
+              <button type="button" class="sub-pill p2p-pill js-open-p2p">📡 雙機聯機</button>
+            </div>
+          </div>
+
+          <!-- Chinese Checkers Subbar (Race vs Capture + Multi-Seat + End Chain) -->
+          <div id="ccSubbar" class="go-subbar">
+            <button type="button" class="sub-pill active" data-ccmode="race">🏁 經典競速</button>
+            <button type="button" class="sub-pill" data-ccmode="capture">💥 經典食棋</button>
+            <button id="btnCcSeats" type="button" class="sub-pill pass-btn">👥 2–6人座位</button>
+            <button id="btnCcEndChain" type="button" class="sub-pill lc-play hidden">✅ 結束連跳</button>
+          </div>
+
+          <!-- Multiplayer Quick Bar (Dots & Boxes 2-5P, Snakes 2-5P, Ludo 2-4P, Gobblet 2-3P) -->
+          <div id="partyCountSubbar" class="go-subbar">
+            <button id="btnPartySeats" type="button" class="sub-pill pass-btn">👥 多人／電腦座位</button>
+            <button id="btnSlRoll" type="button" class="sub-pill dice-btn hidden">🎲 擲骰子！</button>
+          </div>
+
+          <!-- 🃏 UNO Subbar -->
+          <div id="unoSubbar" class="go-subbar">
+            <button id="btnUnoDraw" type="button" class="sub-pill pass-btn">🃏 抽一張牌</button>
+            <button id="btnUnoSeats" type="button" class="sub-pill">👥 2–5人座位</button>
+            <div id="unoWildPicker" class="uno-wild-picker hidden">
+              <span style="font-size:11px;font-weight:900;color:#fde047;">揀選變色：</span>
+              <button type="button" class="sub-pill uno-col-btn" data-unocol="red" style="background:#dc2626;color:#fff;">紅</button>
+              <button type="button" class="sub-pill uno-col-btn" data-unocol="yellow" style="background:#ca8a04;color:#fff;">黃</button>
+              <button type="button" class="sub-pill uno-col-btn" data-unocol="blue" style="background:#2563eb;color:#fff;">藍</button>
+              <button type="button" class="sub-pill uno-col-btn" data-unocol="green" style="background:#16a34a;color:#fff;">綠</button>
+            </div>
+          </div>
+
+          <!-- 🎨 Quick Draw Subbar (Drawer Palette vs Guesser 4-Choice + Input) -->
+          <div id="qdSubbar" class="go-subbar qd-subbar">
+            <div id="qdDrawerTools" class="qd-row">
+              <div id="qdColorBtns" class="qd-colors"></div>
+              <button id="btnQdEraser" type="button" class="sub-pill">🧹 擦膠</button>
+              <button id="btnQdClear" type="button" class="sub-pill lc-discard">🗑 清空</button>
+              <button id="btnQdNextWord" type="button" class="sub-pill">⏭ 換題</button>
+              <button id="btnQdToggleRole" type="button" class="sub-pill pass-btn">👀 切換估畫</button>
+            </div>
+            <div id="qdGuesserTools" class="qd-row hidden">
+              <div id="qdChoiceBtns" class="qd-choices"></div>
+              <div class="qd-input-row">
+                <input id="qdGuessInput" class="qd-input" type="text" maxlength="16" placeholder="輸入答案搶答…" />
+                <button id="btnQdGuessSubmit" type="button" class="sub-pill lc-play">🚀 搶答</button>
+                <button id="btnQdBackToDraw" type="button" class="sub-pill">🎨 返去畫畫</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 💣 Minesweeper Subbar -->
+          <div id="msSubbar" class="go-subbar">
+            <button id="btnMsDigMode" type="button" class="sub-pill active">⛏️ 掘格得分</button>
+            <button id="btnMsFlagMode" type="button" class="sub-pill">🚩 插旗標記</button>
+          </div>
+
+          <!-- 🤝 P2P Undo / Draw Negotiation Banner -->
+          <div id="p2pNegotiateBanner" class="gw-answer-banner hidden">
+            <div id="p2pNegText" class="gw-answer-text">🤝 對手請求悔棋一步，是否同意？</div>
+            <div class="gw-answer-btns">
+              <button id="btnP2PNegAccept" type="button" class="sub-pill lc-play">✅ 同意</button>
+              <button id="btnP2PNegDecline" type="button" class="sub-pill lc-discard">❌ 拒絕</button>
+            </div>
+          </div>
+
+          <!-- 😀 Live Floating Emoji Bar & Burst Layer (Visible in P2P Mode) -->
+          <div id="emojiBurstLayer" class="emoji-burst-layer"></div>
+          <div id="p2pFloatBar" class="p2p-float-bar hidden">
+            <button id="btnP2PDrawOffer" type="button" class="float-chip" title="向對手提議和局">🤝 求和</button>
+            <button type="button" class="float-chip js-emoji-send" data-emoji="👍" data-label="好棋！">👍</button>
+            <button type="button" class="float-chip js-emoji-send" data-emoji="😱" data-label="嚇親！">😱</button>
+            <button type="button" class="float-chip js-emoji-send" data-emoji="😂" data-label="哈哈！">😂</button>
+            <button type="button" class="float-chip js-emoji-send" data-emoji="🤔" data-label="諗緊…">🤔</button>
+            <button type="button" class="float-chip js-emoji-send" data-emoji="👏" data-label="厲害！">👏</button>
+          </div>
+
+          <div id="boardWrapper" class="wood-frame">
+            <canvas id="boardCanvas"></canvas>
+          </div>
+          <div id="statusHint" class="status-hint">點擊紅方動物開始對弈</div>
+        </section>
+
+        <!-- Bottom / P1 Player HUD -->
+        <aside id="p1Panel" class="player-card p1-card">
+          <div class="card-header">
+            <div class="side-title">
+              <span id="p1Avatar" class="side-avatar">🦊</span>
+              <span id="p1Dot" class="side-dot red"></span>
+              <span id="p1Name">紅方</span>
+            </div>
+            <div class="card-meta">
+              <span id="p1LastTime" class="last-time hidden">上步 00:00</span>
+              <span id="p1Remain" class="remain-badge red">剩 8</span>
+            </div>
+          </div>
+          <div class="lost-row">
+            <div class="lost-label">
+              <span id="p1TrayTitle">已失<span class="desktop-only">去的棋子</span>：</span>
+              <span id="p1LostCount" class="lost-count">0</span>
+            </div>
+            <div id="p1LostTray" class="lost-tray red">
+              <span class="empty-lost">暫無失去棋子</span>
+            </div>
+          </div>
+          <div class="ref-card">
+            <div class="ref-title" id="refTitle">大小次序</div>
+            <div class="ref-box" id="refBody"></div>
+          </div>
+        </aside>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- 🏠 Lobby Home Modal -->
+  <div id="lobbyModal" class="modal-backdrop">
+    <div class="modal-box lobby-box">
+      <div class="modal-head">
+        <h3 class="modal-title">🏠 親子棋館大廳（二十二合一 · 全館 QR 聯機）</h3>
+        <button id="btnCloseLobby" type="button" class="modal-close">✕</button>
+      </div>
+      <div class="lobby-top-actions">
+        <button type="button" class="mini-btn load js-open-p2p" style="background:linear-gradient(135deg,#059669,#0284c7);">📡 雙機 QR 聯機</button>
+        <button id="btnLobbyScoreboard" type="button" class="mini-btn load" style="background:#d97706;">🏆 今晚總積分賽</button>
+        <button id="btnLobbyProfiles" type="button" class="mini-btn load" style="background:#7c3aed;">👨‍👩‍👧‍👦 玩家頭像</button>
+        <span id="lobbyPartyBadge" style="font-size:11.5px;font-weight:800;color:var(--modal-sub);"></span>
+      </div>
+
+      <div class="lobby-section-title">🕒 最近遊玩</div>
+      <div id="lobbyRecentRow" class="lobby-recent-row"></div>
+
+      <div id="lobbyCategoriesContainer"></div>
+    </div>
+  </div>
+
+  <!-- Hub Settings / Party Scoreboard / Profiles / Badges / Stats Modal -->
+  <div id="hubModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 class="modal-title">⚙️ 親子棋館中心</h3>
+        <button id="btnCloseHub" type="button" class="modal-close">✕</button>
+      </div>
+
+      <div class="hub-tabs five">
+        <button type="button" class="hub-tab active" data-hubtab="settings">🎨 設定</button>
+        <button type="button" class="hub-tab" data-hubtab="party">🏆 積分</button>
+        <button type="button" class="hub-tab" data-hubtab="profile">👨‍👩‍👧 頭像</button>
+        <button type="button" class="hub-tab" data-hubtab="badges">🏅 成就</button>
+        <button type="button" class="hub-tab" data-hubtab="stats">📊 戰績</button>
+      </div>
+
+      <!-- Tab 1: Theme, Audio Mixer, Voice, Animation & Replay -->
+      <div id="hubPanel_settings" class="hub-panel active">
+        <div class="pref-card">
+          <div class="pref-row"><span>🎨 桌面護眼主題</span></div>
+          <div class="theme-grid">
+            <button type="button" class="theme-btn active" data-themeopt="warm-wood">
+              <span class="theme-swatch" style="background:linear-gradient(90deg,#5c3416,#d97706);"></span>
+              <span>暖木書房</span>
+            </button>
+            <button type="button" class="theme-btn" data-themeopt="dark-eye">
+              <span class="theme-swatch" style="background:linear-gradient(90deg,#0f172a,#38bdf8);"></span>
+              <span>護眼深色</span>
+            </button>
+            <button type="button" class="theme-btn" data-themeopt="forest">
+              <span class="theme-swatch" style="background:linear-gradient(90deg,#14301f,#22c55e);"></span>
+              <span>清新森系</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="pref-card">
+          <div class="pref-row">
+            <span>🎵 背景音樂音量 (<span id="lblMusicVol">38%</span>)</span>
+            <input id="sliderMusicVol" class="vol-slider" type="range" min="0" max="100" value="38" />
+          </div>
+          <div class="pref-row">
+            <span>🔊 遊戲音效音量 (<span id="lblSfxVol">72%</span>)</span>
+            <input id="sliderSfxVol" class="vol-slider" type="range" min="0" max="100" value="72" />
+          </div>
+          <div class="pref-row" style="margin-top:6px;">
+            <span>🎙️ 粵語趣味語音播報（將軍／連食／勝出）</span>
+            <button id="btnPrefVoice" type="button" class="mini-btn load">已開啟</button>
+          </div>
+        </div>
+
+        <div class="pref-card">
+          <div class="pref-row"><span>⏱️ 快棋倒數鐘（每步限時）</span></div>
+          <div class="theme-grid">
+            <button type="button" class="theme-btn active" data-turnlimit="0"><span>關閉（正數）</span></button>
+            <button type="button" class="theme-btn" data-turnlimit="30"><span>⚡ 30 秒</span></button>
+            <button type="button" class="theme-btn" data-turnlimit="60"><span>⏱ 60 秒</span></button>
+          </div>
+        </div>
+
+        <div class="modal-btn-row" style="margin-top:8px;">
+          <button id="btnPrefAnim" type="button" class="modal-btn secondary">✨ 動畫已開啟</button>
+          <button id="btnPrefTips" type="button" class="modal-btn secondary">💬 新手提示已開</button>
+        </div>
+        <div class="modal-btn-row" style="margin-top:8px;">
+          <button id="btnHubReplay" type="button" class="modal-btn teal">🎬 進入棋譜復盤模式</button>
+        </div>
+      </div>
+
+      <!-- Tab 2: 🏆 Family Tonight Party Scoreboard -->
+      <div id="hubPanel_party" class="hub-panel">
+        <div class="pref-card">
+          <div class="pref-row">
+            <span>🏆 家庭今晚總積分賽計分</span>
+            <button id="btnToggleParty" type="button" class="mini-btn load">計分中</button>
+          </div>
+          <div style="font-size:11px;color:var(--modal-sub);">開啟後，任何棋類每局勝出都會自動為勝方加 1 分！</div>
+        </div>
+        <div id="partyBoardList" class="party-list"></div>
+        <div id="partyHistoryBox" class="party-history"></div>
+        <div class="modal-btn-row">
+          <button id="btnResetParty" type="button" class="modal-btn danger">清空今晚積分重新開始</button>
+        </div>
+      </div>
+
+      <!-- Tab 3: Player Names & Avatars (P1..P6) -->
+      <div id="hubPanel_profile" class="hub-panel">
+        <div id="profilesEditorContainer" style="max-height:54vh;overflow-y:auto;"></div>
+      </div>
+
+      <!-- Tab 4: Achievement Badges -->
+      <div id="hubPanel_badges" class="hub-panel">
+        <div id="badgeSummaryText" style="font-size:12px;font-weight:800;color:var(--modal-sub);margin-bottom:8px;"></div>
+        <div id="badgesGrid" class="badges-grid"></div>
+      </div>
+
+      <!-- Tab 5: 15-Game Stats -->
+      <div id="hubPanel_stats" class="hub-panel">
+        <div id="statsListContainer" class="stats-list"></div>
+        <div class="modal-btn-row">
+          <button id="btnResetStats" type="button" class="modal-btn danger">清空所有戰績</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Save / Load Modal -->
+  <div id="saveModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 class="modal-title">💾 棋局存檔與讀檔</h3>
+        <button id="btnCloseSave" type="button" class="modal-close">✕</button>
+      </div>
+      <div style="font-size:12px;color:var(--modal-sub);margin-bottom:6px;font-weight:700;">儲存目前棋局（自動記低日期時間與自訂名稱，全 15 款棋通用）：</div>
+      <div class="save-input-row">
+        <input id="saveNameInput" class="save-input" type="text" maxlength="36" placeholder="輸入存檔名稱（例如：爸爸對仔仔第1局）" />
+        <button id="btnDoSave" type="button" class="modal-btn blue" style="flex:0 0 auto;padding:8px 14px;">儲存</button>
+      </div>
+      <div style="font-size:12px;color:var(--modal-sub);margin-bottom:6px;font-weight:700;display:flex;justify-content:space-between;align-items:center;">
+        <span>已儲存嘅棋局：</span>
+        <span id="saveCountLabel">0 個存檔</span>
+      </div>
+      <div id="saveListContainer" class="save-list"></div>
+      <div class="modal-btn-row">
+        <button id="btnExportSaves" type="button" class="modal-btn secondary">⬇ 匯出備份(.json)</button>
+        <button id="btnImportSaves" type="button" class="modal-btn secondary">⬆ 匯入備份</button>
+      </div>
+      <input id="importFileInput" type="file" accept=".json,application/json" style="display:none;" />
+    </div>
+  </div>
+
+  <!-- Rules Modal -->
+  <div id="rulesModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 id="rulesTitle" class="modal-title">📖 遊戲規則</h3>
+        <button id="btnCloseRules" type="button" class="modal-close">✕</button>
+      </div>
+      <ul id="rulesList" class="rules-list"></ul>
+      <button id="btnCloseRulesBottom" type="button" class="modal-btn primary" style="width:100%;margin-top:14px;">明白，繼續捉棋！</button>
+    </div>
+  </div>
+
+  <!-- Restart Confirm Modal -->
+  <div id="restartModal" class="modal-backdrop">
+    <div class="modal-box small">
+      <div style="font-size:32px;margin-bottom:6px;">🔄</div>
+      <h3 class="modal-title" style="margin-bottom:6px;">確定重新開局？</h3>
+      <p style="margin:0;font-size:13px;color:var(--modal-sub);">目前棋局進度同計時將會重設（想保留可先按「存檔」）。</p>
+      <div class="modal-btn-row">
+        <button id="btnCancelRestart" type="button" class="modal-btn secondary">取消</button>
+        <button id="btnConfirmRestart" type="button" class="modal-btn danger">重新開局</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory Modal -->
+  <div id="victoryModal" class="modal-backdrop">
+    <div class="modal-box victory">
+      <div style="font-size:46px;margin-bottom:6px;">🏆</div>
+      <h2 id="victoryTitle" style="margin:0 0 6px;font-size:22px;font-weight:900;color:#b91c1c;">勝出！</h2>
+      <p id="victoryReason" style="margin:0;font-size:13.5px;font-weight:700;color:var(--modal-sub);"></p>
+      <div class="modal-btn-row">
+        <button id="btnCloseVictory" type="button" class="modal-btn secondary">睇棋盤</button>
+        <button id="btnVictoryReplay" type="button" class="modal-btn teal">🎬 復盤</button>
+        <button id="btnPlayAgain" type="button" class="modal-btn primary">再捉一盤！</button>
+      </div>
+      <div class="modal-btn-row" style="margin-top:8px;">
+        <button id="btnSaveVictoryCard" type="button" class="modal-btn blue">📸 儲存戰果紀念圖</button>
+        <button id="btnVictoryRematch" type="button" class="modal-btn primary hidden">🔄 再戰一局（免重掃）</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chess Pawn Promotion Modal -->
+  <div id="promoModal" class="modal-backdrop">
+    <div class="modal-box small">
+      <h3 class="modal-title">♕ 小兵到達底線升變！</h3>
+      <p style="margin:4px 0 0;font-size:12.5px;color:var(--modal-sub);">請揀選你要升變嘅棋子：</p>
+      <div class="promo-grid">
+        <button type="button" class="promo-btn" data-promo="Q"><span class="promo-glyph">♕</span><span>皇后</span></button>
+        <button type="button" class="promo-btn" data-promo="R"><span class="promo-glyph">♖</span><span>城堡</span></button>
+        <button type="button" class="promo-btn" data-promo="B"><span class="promo-glyph">♗</span><span>主教</span></button>
+        <button type="button" class="promo-btn" data-promo="N"><span class="promo-glyph">♘</span><span>騎士</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Unified Mode & Multi-Player Seat Config Modal -->
+  <div id="modeModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 id="modeModalTitle" class="modal-title">🤖 對戰模式與電腦難度</h3>
+        <button id="btnCloseMode" type="button" class="modal-close">✕</button>
+      </div>
+
+      <!-- Classic 2P / AI Mode Section -->
+      <div id="classicModeSection">
+        <div class="mode-section-label">
+          <span>1. 選擇對戰方式</span>
+          <button id="btnOpenStatsFromMode" type="button" class="mini-btn load" style="background:#7c3aed;">📊 查看戰績</button>
+        </div>
+        <div class="seg-row">
+          <button type="button" class="seg-btn" data-modeopt="2p">
+            <span>👥 雙人面對面</span>
+            <small>上方自動倒轉 180°</small>
+          </button>
+          <button type="button" class="seg-btn" data-modeopt="ai">
+            <span>🤖 對戰電腦 AI</span>
+            <small>單人正向顯示棋盤</small>
+          </button>
+        </div>
+
+        <div id="aiOptionsWrap" class="ai-options-wrap">
+          <div class="mode-section-label"><span>2. 選擇邊個先行</span></div>
+          <div class="seg-row">
+            <button type="button" class="seg-btn" data-firstopt="human">
+              <span>👤 玩家先行</span>
+              <small>由你行第一步</small>
+            </button>
+            <button type="button" class="seg-btn" data-firstopt="ai">
+              <span>🤖 電腦先行</span>
+              <small>由電腦行第一步</small>
+            </button>
+          </div>
+
+          <div class="mode-section-label"><span>3. 電腦等級（按歲數與程度分 5 級）</span></div>
+          <div class="level-list">
+            <button type="button" class="level-btn" data-ailevel="1"><div class="level-main"><span class="level-badge">Lv.1</span><div><div class="level-name">初學／幼稚園</div><div class="level-desc">輕鬆隨機試玩</div></div></div><span class="level-age">4–6 歲</span></button>
+            <button type="button" class="level-btn" data-ailevel="2"><div class="level-main"><span class="level-badge">Lv.2</span><div><div class="level-name">小學級</div><div class="level-desc">基本食棋與防守</div></div></div><span class="level-age">7–12 歲</span></button>
+            <button type="button" class="level-btn" data-ailevel="3"><div class="level-main"><span class="level-badge">Lv.3</span><div><div class="level-name">中學級</div><div class="level-desc">懂攻守與連環步</div></div></div><span class="level-age">13–18 歲</span></button>
+            <button type="button" class="level-btn" data-ailevel="4"><div class="level-main"><span class="level-badge">Lv.4</span><div><div class="level-name">大學級</div><div class="level-desc">深度戰術預判</div></div></div><span class="level-age">19–22 歲</span></button>
+            <button type="button" class="level-btn" data-ailevel="5"><div class="level-main"><span class="level-badge">Lv.5</span><div><div class="level-name">成人大師</div><div class="level-desc">專業級全力應戰</div></div></div><span class="level-age">專業級</span></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Multi-Player Flexible Seat Configurator (2–6P Human / AI Lv.1–5 Mix) -->
+      <div id="multiSeatSection" class="hidden">
+        <div id="ccRuleModeRow" class="hidden">
+          <div class="mode-section-label"><span>1. 波子棋玩法模式</span></div>
+          <div class="seg-row">
+            <button type="button" class="seg-btn" data-ccmodeopt="race">
+              <span>🏁 經典競速模式</span>
+              <small>鬥快全數跳入對面陣營</small>
+            </button>
+            <button type="button" class="seg-btn" data-ccmodeopt="capture">
+              <span>💥 經典食棋模式</span>
+              <small>隔粒跳食得分＋連食 Combo</small>
+            </button>
+          </div>
+        </div>
+
+        <div class="mode-section-label">
+          <span>選擇玩家人數</span>
+          <div style="display:flex;gap:4px;">
+            <button id="btnPresetAllHuman" type="button" class="mini-btn load" style="background:#0f766e;">全真人</button>
+            <button id="btnPreset1vsAI" type="button" class="mini-btn load" style="background:#7c3aed;">1人對全電腦</button>
+          </div>
+        </div>
+        <div id="seatCountPills" class="count-pills"></div>
+
+        <div class="mode-section-label"><span>逐位設定真人／電腦 AI（可各自揀 Lv.1–Lv.5）</span></div>
+        <div id="seatConfigList" class="seat-list"></div>
+      </div>
+
+      <div class="mode-section-label"><span>⏱️ 快棋倒數鐘（每步限時 · 最後 5 秒提示音）</span></div>
+      <div class="theme-grid" style="margin-bottom:8px;">
+        <button type="button" class="theme-btn active" data-turnlimit="0"><span>關閉（正數）</span></button>
+        <button type="button" class="theme-btn" data-turnlimit="30"><span>⚡ 30 秒</span></button>
+        <button type="button" class="theme-btn" data-turnlimit="60"><span>⏱ 60 秒</span></button>
+      </div>
+
+      <div class="modal-btn-row">
+        <button id="btnApplyModeKeep" type="button" class="modal-btn secondary">套用（繼續此局）</button>
+        <button id="btnApplyModeReset" type="button" class="modal-btn primary">套用並開新局</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 📡 Dual-Device QR Code P2P Modal -->
+  <div id="p2pModal" class="modal-backdrop">
+    <div class="modal-box p2p-box">
+      <div class="modal-head">
+        <h3 class="modal-title">📡 全館 QR Code 多機聯機（2–5人）</h3>
+        <button id="btnCloseP2P" type="button" class="modal-close">✕</button>
+      </div>
+
+      <div id="p2pStatusBar" class="p2p-status-bar">
+        <span id="p2pStatusDot" class="p2p-dot dot-idle"></span>
+        <span id="p2pStatusText">未連線（單機離線對戰 AI 正常運作中）</span>
+      </div>
+
+      <!-- Idle / Lobby View -->
+      <div id="p2pIdleView">
+        <div class="pref-card" style="font-size:12px;line-height:1.5;color:var(--modal-sub);">
+          <strong style="color:var(--modal-text);">📱 全館 22 款棋通用 · Android APK ↔ 網頁版互通！</strong><br/>
+          房主開房出 QR Code，朋友掃碼免安裝即入房（多人遊戲支援 2–5 部手機同場，空位可補電腦 AI）；雙人對向棋類訪客自動旋轉正向視角！
+        </div>
+
+        <div class="mode-section-label"><span>目前將以呢款棋開房（開房後亦可免重掃隨時換棋）</span></div>
+        <div id="p2pGamePicker" class="p2p-game-picker"></div>
+
+        <button id="btnP2PHost" type="button" class="modal-btn primary" style="width:100%;margin-top:10px;padding:11px;">
+          📡 開設房間並產生 QR Code
+        </button>
+
+        <div class="mode-section-label" style="margin-top:14px;"><span>或輸入對方 6 位房號加入</span></div>
+        <div class="save-input-row" style="margin-bottom:4px;">
+          <input id="p2pJoinInput" class="save-input" type="text" maxlength="10" placeholder="輸入房號（例如 FC4829）" style="text-transform:uppercase;letter-spacing:2px;font-weight:900;" />
+          <button id="btnP2PJoin" type="button" class="modal-btn blue" style="flex:0 0 auto;padding:8px 16px;">加入房間</button>
+        </div>
+      </div>
+
+      <!-- Hosting QR View -->
+      <div id="p2pHostView" class="hidden">
+        <div class="p2p-qr-wrap">
+          <canvas id="p2pQrCanvas" width="204" height="204"></canvas>
+          <div class="p2p-room-code-box">
+            <span style="font-size:11px;color:#64748b;font-weight:700;">房間號碼</span>
+            <strong id="p2pRoomCodeText">FC0000</strong>
+          </div>
+          <div style="font-size:11.5px;color:#475569;text-align:center;line-height:1.4;">
+            請對方用手機相機掃描上方 QR Code<br/>（免裝 App 直接喺瀏覽器連入房間，最多支援 5 部機）
+          </div>
+          <div class="modal-btn-row" style="width:100%;margin-top:6px;">
+            <button id="btnP2PCopyUrl" type="button" class="modal-btn blue">📋 複製邀請連結</button>
+            <button id="btnP2PCancelHost" type="button" class="modal-btn secondary">取消開房</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Connected / Reconnecting View -->
+      <div id="p2pConnectedView" class="hidden">
+        <div class="pref-card" style="padding:10px 12px;">
+          <div id="p2pPeerLabel" style="font-size:14px;font-weight:900;margin-bottom:4px;text-align:center;">🎮 已連上房間</div>
+          <div id="p2pRoomMeta" style="font-size:11.5px;color:var(--modal-sub);font-weight:700;text-align:center;margin-bottom:6px;"></div>
+          <div id="p2pRosterList" class="p2p-roster-list"></div>
+          <div style="display:flex;justify-content:center;margin-top:6px;">
+            <button id="btnP2PShowMoreQr" type="button" class="mini-btn load" style="background:#0284c7;">📱 顯示 QR 邀請更多朋友（最多5人）</button>
+          </div>
+          <div id="p2pInlineQrBox" class="hidden" style="margin-top:8px;text-align:center;">
+            <canvas id="p2pQrCanvasInline" width="160" height="160" style="border-radius:8px;background:#fff;padding:4px;"></canvas>
+          </div>
+        </div>
+        <div class="mode-section-label"><span>房內一鍵換棋（所有手機自動同步，免重掃 QR Code）</span></div>
+        <div id="p2pSwitchGameRow" class="p2p-game-picker" style="max-height:140px;overflow-y:auto;"></div>
+        <div class="modal-btn-row" style="margin-top:10px;">
+          <button id="btnP2PRematch" type="button" class="modal-btn primary">🔄 再戰一局</button>
+          <button id="btnP2PDrawModal" type="button" class="modal-btn secondary">🤝 提議和局</button>
+          <button id="btnP2PReconnect" type="button" class="modal-btn teal hidden">🔌 重連</button>
+          <button id="btnP2PDisconnect" type="button" class="modal-btn danger">🚪 離房</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastMsg" class="toast hidden"></div>
+
+  <!-- Ordered Classic Scripts (100% file:// Android WebView & HTTPS PWA compatible, zero CDN!) -->
+  <script defer src="js/vendor/peerjs.min.js"></script>
+  <script defer src="js/vendor/qrcode.min.js"></script>
+  <script defer src="js/core.js"></script>
+  <script defer src="js/net-p2p.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/render-fx.js"></script>
+  <script defer src="js/games-classic.js"></script>
+  <script defer src="js/games-board.js"></script>
+  <script defer src="js/games-party.js"></script>
+  <script defer src="js/games-party2.js"></script>
+  <script defer src="js/games-hidden.js"></script>
+  <script defer src="js/render-classic.js"></script>
+  <script defer src="js/render-board.js"></script>
+  <script defer src="js/render-party.js"></script>
+  <script defer src="js/render-party2.js"></script>
+  <script defer src="js/render-hidden.js"></script>
+  <script defer src="js/p2p-controller.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>

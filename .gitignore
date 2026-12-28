@@ -1,0 +1,23 @@
+# Signing secrets & keystores (NEVER commit!)
+*.jks
+*.keystore
+signing.env
+KEYSTORE_BASE64.txt
+android/release.jks
+
+# Android & Gradle build outputs
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+.gradle/
+.idea/
+*.iml
+
+# Generated portable bundle (built fresh by CI)
+dist/
+
+# OS & Editor clutter
+.DS_Store
+Thumbs.db
+*.log

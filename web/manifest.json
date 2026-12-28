@@ -1,0 +1,14 @@
+{
+  "name": "親子棋館 v3.3.0 — 二十二合一 AI 與全館 QR 多機聯動合集",
+  "short_name": "親子棋館 v3.3.0",
+  "description": "二十二合一離線親子棋類 AI 與全館 QR Code 多機聯機合集（支援 2–5 部手機互通、訪客自動正向視角）：新增彩虹接龍牌 UNO、你畫我估（125+ 港式詞庫）、掃雷大對決，及全套經典與派對棋。",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#24160e",
+  "theme_color": "#24160e",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
