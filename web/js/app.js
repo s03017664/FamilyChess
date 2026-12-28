@@ -169,6 +169,11 @@
     const st = getActiveState(), el = document.getElementById('moveTimerText'), box = document.getElementById('timerBox');
     if (box) box.classList.remove('countdown-warn');
     if (FCS.replay.active) { el.textContent = '復盤'; return; }
+    if (FCS.SOLO_GAMES && FCS.SOLO_GAMES.includes(FCS.currentGame)) {
+      if (st && st.startTs && !st.gameOver) st.elapsedSec = Math.floor((Date.now() - st.startTs) / 1000);
+      el.textContent = formatDuration(st ? st.elapsedSec : 0);
+      return;
+    }
     if (!st || !st.timerRunning || st.gameOver) {
       el.textContent = st && st.gameOver && st.finalElapsed ? formatDuration(st.finalElapsed) : '00:00';
       lastCountdownTickSec = -1;
@@ -1197,6 +1202,13 @@
       RP2.drawQuickDrawBoard(ctx, st, now, { width: cssW, height: cssH, isDrawer: P2P.isLocalQdDrawer(st) });
     } else if (gk === 'minesweeper') {
       RP2.drawMinesweeperBoard(ctx, st, now, { width: cssW, height: cssH, hint: (FCS.hintMove && FCS.hintMove.game === 'minesweeper') ? FCS.hintMove.data : null });
+    } else if (FCS.SOLO_GAMES && FCS.SOLO_GAMES.includes(gk)) {
+      const sEnv = { width: cssW, height: cssH };
+      if (gk === 'solomine') FCS.renderSolo.drawSoloMineBoard(ctx, st, now, sEnv);
+      else if (gk === 'solitaire') FCS.renderSolo.drawSolitaireBoard(ctx, st, now, sEnv);
+      else if (gk === 'sudoku') FCS.renderSolo.drawSudokuBoard(ctx, st, now, sEnv);
+      else if (gk === 'game2048') FCS.renderSolo.draw2048Board(ctx, st, now, sEnv);
+      else if (gk === 'klotski') FCS.renderSolo.drawKlotskiBoard(ctx, st, now, sEnv);
     } else if (P2P.isHiddenGame(gk)) {
       const hEnv = {
         width: cssW,
@@ -1296,6 +1308,13 @@
       let aiCnt = 0;
       for (let i = 0; i < cnt; i++) if (isSlotAI(`p${i + 1}`, st, gk)) aiCnt++;
       modeTxt.textContent = aiCnt === 0 ? `👥 ${cnt}人` : `🤖 ${cnt}人(${aiCnt}腦)`;
+    } else if (FCS.SOLO_GAMES && FCS.SOLO_GAMES.includes(gk)) {
+      const sEnv = { width: cssW, height: cssH };
+      if (gk === 'solomine') FCS.renderSolo.drawSoloMineBoard(ctx, st, now, sEnv);
+      else if (gk === 'solitaire') FCS.renderSolo.drawSolitaireBoard(ctx, st, now, sEnv);
+      else if (gk === 'sudoku') FCS.renderSolo.drawSudokuBoard(ctx, st, now, sEnv);
+      else if (gk === 'game2048') FCS.renderSolo.draw2048Board(ctx, st, now, sEnv);
+      else if (gk === 'klotski') FCS.renderSolo.drawKlotskiBoard(ctx, st, now, sEnv);
     } else if (P2P.isHiddenGame(gk)) {
       modeTxt.textContent = `🤖 L${cfg.aiLevel} / 📡聯機`;
     } else {
@@ -1318,12 +1337,69 @@
     document.getElementById('unoSubbar').classList.toggle('visible', gk === 'uno' && showSub);
     document.getElementById('qdSubbar').classList.toggle('visible', gk === 'quickdraw' && showSub);
     document.getElementById('msSubbar').classList.toggle('visible', gk === 'minesweeper' && showSub);
+    const soloSubEl = document.getElementById('soloSubbar');
+    const isSoloNow = Boolean(FCS.SOLO_GAMES && FCS.SOLO_GAMES.includes(gk));
+    if (soloSubEl) soloSubEl.classList.toggle('visible', isSoloNow && showSub);
     document.getElementById('ccSubbar').classList.toggle('visible', gk === 'chinesecheckers' && showSub);
     document.getElementById('partyCountSubbar').classList.toggle('visible', isMulti && !['chinesecheckers', 'uno', 'quickdraw'].includes(gk) && showSub);
     document.getElementById('btnSlRoll').classList.toggle('hidden', gk !== 'snakesladders' && gk !== 'ludo');
     document.getElementById('replayBar').classList.toggle('visible', FCS.replay.active);
     document.getElementById('p2pFloatBar').classList.toggle('hidden', !isP2PNow || !showSub);
     if (gk !== 'guesswho') document.getElementById('gwAnswerBanner').classList.add('hidden');
+
+    if (isSoloNow) {
+      const meta = GAME_META[gk];
+      sub.textContent = `${meta.short} · ${st.isDaily ? '📅 今日挑戰' : `種子 #${st.seed}`}`;
+      modeTxt.textContent = '🎯 單人經典';
+      p1Av.textContent = meta.icon; p1N.textContent = meta.short; p1D.className = 'side-dot red';
+      p2Av.textContent = '🏆'; p2N.textContent = '最佳紀錄'; p2D.className = 'side-dot blue';
+      const rec = FCS.soloCtrl.getBestRecord(gk, st.variant);
+      if (gk === 'solomine') {
+        p1R.textContent = `💣 餘 ${Math.max(0, st.totalMines - st.flagsCount)}`;
+        p2R.textContent = rec && rec.bestSec ? `⏱ ${formatDuration(rec.bestSec)}` : '尚無紀錄';
+        renderLostTray(p1T, st.flagMode ? '🚩 插旗模式中（長按亦可插旗）' : '⛏️ 掘開模式中（點數字可自動展開）', 'text');
+        renderLostTray(p2T, `已翻開 ${st.revealedCount} / ${st.cols * st.rows - st.totalMines} 格`, 'text');
+      } else if (gk === 'solitaire') {
+        const collected = st.foundations.reduce((a, f) => a + f.length, 0);
+        p1R.textContent = `🃏 ${collected}/52`;
+        p2R.textContent = rec && rec.bestSec ? `⏱ ${formatDuration(rec.bestSec)}` : `分 ${st.score}`;
+        renderLostTray(p1T, `得分 ${st.score} · ${st.moves} 步`, 'text');
+        renderLostTray(p2T, st.variant === 'draw3' ? '翻 3 張（經典）' : '翻 1 張（簡單）', 'text');
+      } else if (gk === 'sudoku') {
+        let filled = 0; for (let r = 0; r < st.size; r++) for (let c = 0; c < st.size; c++) if (st.grid[r][c] > 0) filled++;
+        p1R.textContent = `🔢 ${filled}/${st.size * st.size}`;
+        p2R.textContent = rec && rec.bestSec ? `⏱ ${formatDuration(rec.bestSec)}` : `誤 ${st.mistakes}`;
+        renderLostTray(p1T, st.noteMode ? '✏️ 鉛筆候選數筆記模式' : '🔢 正式填數字模式', 'text');
+        renderLostTray(p2T, `失誤 ${st.mistakes} 次 · 唯一解保證`, 'text');
+      } else if (gk === 'game2048') {
+        p1R.textContent = `💎 ${st.score} 分`;
+        p2R.textContent = `🏆 最高 ${Math.max(st.score, (rec && rec.bestScore) || 0)}`;
+        renderLostTray(p1T, `救命撤銷餘 ${st.undosLeft}/3 次`, 'text');
+        renderLostTray(p2T, `${st.size}×${st.size} 寶石盤 · 滑動或鍵盤操作`, 'text');
+      } else if (gk === 'klotski') {
+        p1R.textContent = `🧩 ${st.moves} 步`;
+        p2R.textContent = rec && rec.bestMoves ? `🏆 最少 ${rec.bestMoves} 步` : (st.stageName || `${st.cols}×${st.rows}`);
+        renderLostTray(p1T, st.mode === 'klotski' ? `目標：護送曹操到下方出口` : `按 1–${st.cols * st.rows - 1} 順序拼回`, 'text');
+        renderLostTray(p2T, rec && rec.bestSec ? `最佳時間 ${formatDuration(rec.bestSec)}` : '點擊或拖曳木塊滑動', 'text');
+      }
+      tt.textContent = st.won ? '🏆 恭喜通關！' : (st.gameOver ? '😅 再接再厲' : (st.isDaily ? '📅 每日挑戰' : `${meta.icon} 進行中`));
+      if (st.won) tb.classList.add('win-p1');
+      hint.textContent = st.lastEvent || '';
+      if (soloSubEl && showSub) {
+        FCS.soloCtrl.renderSubBar(soloSubEl, gk, st, (newVar) => {
+          FCS.soloCtrl.stopAutoComplete();
+          clearHint();
+          FCS.games[gk] = FCS.soloCtrl.createSoloState(gk, newVar, null, false);
+          if (FCS.audio) FCS.audio.playSfx('select');
+          updateUI(); resizeCanvas();
+        }, () => updateUI());
+      }
+      document.getElementById('btnUndo').disabled = (gk === 'game2048' ? (st.undosLeft <= 0 || !st.history.length) : (!st.history || !st.history.length)) || st.won;
+      document.getElementById('btnHint').disabled = st.won || (gk !== 'solomine' && st.gameOver);
+      syncAudioButtons();
+      updateTimerDisplay();
+      return;
+    }
 
     if (gk === 'go') document.querySelectorAll('[data-gosize]').forEach(b => b.classList.toggle('active', Number(b.dataset.gosize) === st.size));
     if (gk === 'chess') document.querySelectorAll('[data-chessstyle]').forEach(b => b.classList.toggle('active', b.dataset.chessstyle === (getPrefs().chessPieceStyle || '3d')));
@@ -1993,11 +2069,39 @@
   }
 
   if (window.PointerEvent) {
-    canvas.addEventListener('pointerdown', (e) => { if (e.isPrimary !== false) handleBoardTapCoords(e.clientX, e.clientY); });
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.isPrimary === false) return;
+      if (FCS.SOLO_GAMES && FCS.SOLO_GAMES.includes(FCS.currentGame)) {
+        FCS.audio.unlock();
+        const rect = canvas.getBoundingClientRect();
+        FCS.soloCtrl.handlePointerDown(FCS.currentGame, getActiveState(), e.clientX - rect.left, e.clientY - rect.top, updateUI);
+        return;
+      }
+      handleBoardTapCoords(e.clientX, e.clientY);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (FCS.SOLO_GAMES && FCS.SOLO_GAMES.includes(FCS.currentGame)) {
+        const rect = canvas.getBoundingClientRect();
+        FCS.soloCtrl.handlePointerMove(FCS.currentGame, getActiveState(), e.clientX - rect.left, e.clientY - rect.top);
+      }
+    });
+    canvas.addEventListener('pointerup', (e) => {
+      if (FCS.SOLO_GAMES && FCS.SOLO_GAMES.includes(FCS.currentGame)) {
+        const rect = canvas.getBoundingClientRect();
+        FCS.soloCtrl.handlePointerUp(FCS.currentGame, getActiveState(), e.clientX - rect.left, e.clientY - rect.top, updateUI);
+      }
+    });
   } else {
     canvas.addEventListener('touchstart', (e) => { if (e.cancelable) e.preventDefault(); if (e.changedTouches && e.changedTouches[0]) handleBoardTapCoords(e.changedTouches[0].clientX, e.changedTouches[0].clientY); }, { passive: false });
     canvas.addEventListener('mousedown', (e) => handleBoardTapCoords(e.clientX, e.clientY));
   }
+  window.addEventListener('keydown', (e) => {
+    if (FCS.SOLO_GAMES && FCS.SOLO_GAMES.includes(FCS.currentGame)) {
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      FCS.soloCtrl.handleKeyDown(FCS.currentGame, getActiveState(), e, updateUI);
+    }
+  });
 
   // ==================== RESPONSIVE CANVAS SIZING ====================
   function resizeCanvas() {
@@ -2005,7 +2109,7 @@
     const stageW = rect.width > 120 ? rect.width : (window.innerWidth - 16);
     const stageH = rect.height > 150 ? rect.height : (window.innerHeight - (FCS.boardZoomMode ? 20 : 225));
     let extraH = (hint && !hint.classList.contains('hidden')) ? (hint.offsetHeight + 5) : 0;
-    ['goSubbar', 'chessSubbar', 'lcSubbar', 'bsSubbar', 'gwSubbar', 'jqSubbar', 'mmSubbar', 'unoSubbar', 'qdSubbar', 'msSubbar', 'ccSubbar', 'partyCountSubbar', 'replayBar'].forEach(id => {
+    ['goSubbar', 'chessSubbar', 'lcSubbar', 'bsSubbar', 'gwSubbar', 'jqSubbar', 'mmSubbar', 'unoSubbar', 'qdSubbar', 'msSubbar', 'soloSubbar', 'ccSubbar', 'partyCountSubbar', 'replayBar'].forEach(id => {
       const el = document.getElementById(id); if (el && el.classList.contains('visible')) extraH += el.offsetHeight + 5;
     });
     ['gwAnswerBanner', 'p2pNegotiateBanner', 'p2pFloatBar'].forEach(id => {
@@ -2061,6 +2165,21 @@
       cssW = Math.min(availW, Math.max(270, Math.floor(availH * 0.85)), 560);
       cssH = Math.min(availH, Math.max(320, Math.floor(cssW * 1.18)), 660);
       cellSize = Math.floor(cssW / 4); boardPad = 10;
+    } else if (FCS.SOLO_GAMES && FCS.SOLO_GAMES.includes(gk)) {
+      if (gk === 'solitaire') {
+        cssW = Math.min(availW, 680);
+        cssH = Math.min(availH, Math.max(340, Math.floor(cssW * 1.08)), 660);
+      } else if (gk === 'klotski') {
+        cssW = Math.min(availW, Math.max(280, Math.floor(availH * 0.84)), 520);
+        cssH = Math.min(availH, Math.max(340, Math.floor(cssW * 1.22)), 640);
+      } else if (gk === 'solomine') {
+        cssW = Math.min(availW, 680);
+        cssH = Math.min(availH, 600);
+      } else {
+        const side = Math.min(availW, availH, 580);
+        cssW = Math.floor(side); cssH = Math.floor(side);
+      }
+      cellSize = Math.floor(cssW / 8); boardPad = 10;
     } else {
       const { cols, rows, intersect } = getGridDims();
       const spanCols = intersect ? (cols - 1) : cols, spanRows = intersect ? (rows - 1) : rows;
@@ -2130,6 +2249,7 @@
     else if (gk === 'mastermind') st = HD.createMastermindState(false, cfg.firstMover === 'ai' ? 'enemy' : 'me');
     else if (gk === 'uno') st = P2.createUnoState(pc);
     else if (gk === 'quickdraw') st = P2.createQuickDrawState(pc, false);
+    else if (FCS.SOLO_GAMES && FCS.SOLO_GAMES.includes(gk)) st = FCS.soloCtrl.createSoloState(gk, opts.variant, opts.seed, opts.isDaily);
     else st = P2.createMinesweeperState();
     if (!st.history) st.history = [];
     if (!st.lastMoveDurationSec) st.lastMoveDurationSec = { p1: null, p2: null };
@@ -2147,8 +2267,10 @@
       return;
     }
     const cur = getActiveState(), cfg = getGameMode();
+    FCS.soloCtrl.stopAutoComplete();
     FCS.games[FCS.currentGame] = createFreshGameState(FCS.currentGame, {
       size: cur && cur.size,
+      variant: cur && cur.variant,
       playerCount: MULTIPLAYER_GAMES.includes(FCS.currentGame) ? cfg.playerCount : 2,
       ccRuleMode: cfg.ccRuleMode
     });
@@ -2190,6 +2312,10 @@
 
   function performSmartUndo() {
     const st = getActiveState(), gk = FCS.currentGame;
+    if (FCS.SOLO_GAMES && FCS.SOLO_GAMES.includes(gk)) {
+      if (FCS.soloCtrl.undoSolo(gk, st)) { FCS.audio.playSfx('select'); updateUI(); }
+      return;
+    }
     if (FCS.replay.active || activeAnim || dropAnim || slAnim || ludoDiceAnim || pendingPromo) return;
     if (P2P.isP2PActiveFor(gk)) { P2P.requestP2PUndo(); return; }
     if (!Array.isArray(st.history) || st.history.length === 0) return;
@@ -2216,34 +2342,57 @@
     FCS.audio.playSfx('select'); updateUI(); scheduleAIIfNeeded();
   }
 
-  // ==================== 🏠 LOBBY HOME MODAL ====================
+  // ==================== 🏠 LOBBY HOME MODAL (v4.1.0: 3 TABS + ⭐ FAVORITES + DAILY) ====================
+  let activeLobbyTab = 'solo';
+
   function renderLobbyModal() {
     const pb = getPartyBoard();
     const totalWins = Object.values(pb.scores || {}).reduce((a, b) => a + (b.wins || 0), 0);
     document.getElementById('lobbyPartyBadge').textContent = pb.enabled ? `🏆 今晚已賽 ${totalWins} 局` : '積分賽已暫停';
 
+    // Daily Challenge Spotlight
+    const daily = FCS.solo.getDailyChallengeInfo();
+    const dailyDone = Boolean(FCS.soloCtrl.getDailyLog()[daily.dateKey]);
+    const dtEl = document.getElementById('lobbyDailyTitle');
+    const dsEl = document.getElementById('lobbyDailySub');
+    const dpBtn = document.getElementById('btnLobbyPlayDaily');
+    if (dtEl) dtEl.textContent = `📅 ${daily.dateKey} · ${daily.title}`;
+    if (dsEl) dsEl.textContent = dailyDone ? `🏆 今日已完成打卡！可再刷更快紀錄` : `離線固定種子 · 完成即解鎖獎盃打卡`;
+    if (dpBtn) dpBtn.textContent = dailyDone ? '🏆 再挑戰' : '▶ 立即挑戰';
+
+    // ⭐ Favorites + Recent Quick Strip
     const recentRow = document.getElementById('lobbyRecentRow');
     recentRow.innerHTML = '';
-    const recent = (getPrefs().recentGames || ['jungle', 'chinesecheckers', 'lostcities', 'ludo']).filter(k => GAME_META[k]);
-    recent.forEach(gk => {
-      const m = GAME_META[gk], b = document.createElement('button');
-      b.type = 'button'; b.className = 'lobby-recent-chip';
-      b.innerHTML = `<span>${m.icon}</span><span>${m.short}</span>`;
-      b.addEventListener('click', () => switchGame(gk));
+    const favs = (getPrefs().favoriteGames || []).filter(k => GAME_META[k]);
+    const recent = (getPrefs().recentGames || []).filter(k => GAME_META[k] && !favs.includes(k));
+    const chips = [...favs.map(k => ({ k, isFav: true })), ...recent.map(k => ({ k, isFav: false }))].slice(0, 10);
+    chips.forEach(({ k, isFav }) => {
+      const m = GAME_META[k], b = document.createElement('button');
+      b.type = 'button'; b.className = `lobby-recent-chip ${isFav ? 'fav-chip' : ''}`;
+      b.innerHTML = `${isFav ? '<span>⭐</span>' : ''}<span>${m.icon}</span><span>${m.short}</span>`;
+      b.addEventListener('click', () => switchGame(k));
       recentRow.appendChild(b);
+    });
+
+    // Active Tab highlight
+    document.querySelectorAll('#lobbyTabsBar .lobby-tab').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.lobbytab === activeLobbyTab);
     });
 
     const container = document.getElementById('lobbyCategoriesContainer');
     container.innerHTML = '';
-    LOBBY_CATEGORIES.forEach(cat => {
-      const title = document.createElement('div'); title.className = 'lobby-section-title'; title.textContent = cat.title;
+    const tabDef = (FCS.LOBBY_TABS || []).find(t => t.key === activeLobbyTab) || FCS.LOBBY_TABS[0];
+    tabDef.sections.forEach(sec => {
+      const title = document.createElement('div'); title.className = 'lobby-section-title'; title.textContent = sec.title;
       container.appendChild(title);
       const grid = document.createElement('div'); grid.className = 'lobby-grid';
-      cat.keys.forEach(gk => {
-        const m = GAME_META[gk], card = document.createElement('button');
+      sec.keys.forEach(gk => {
+        const m = GAME_META[gk]; if (!m) return;
+        const card = document.createElement('button');
         card.type = 'button'; card.className = `lobby-card ${gk === FCS.currentGame ? 'current' : ''}`;
         const isM = MULTIPLAYER_GAMES.includes(gk);
         const isP2P = P2P_GAMES.includes(gk);
+        const isFav = favs.includes(gk);
         const coverSrc = FCS.getAssetUrl ? FCS.getAssetUrl(`cover_${gk}`) : `assets/cover_${gk}.webp`;
         card.innerHTML = `
           <div class="lobby-card-cover">
@@ -2252,11 +2401,20 @@
               <span class="lobby-card-icon-pill">${m.icon}</span>
               <span class="lobby-card-badge ${isP2P ? 'p2p' : (isM ? 'multi' : '')}">${m.players}</span>
             </div>
+            <span class="lobby-fav-btn ${isFav ? 'is-fav' : ''}" role="button" title="收藏至最愛">${isFav ? '★' : '☆'}</span>
           </div>
           <div class="lobby-card-body">
             <div class="lobby-card-name">${m.short}${m.isNew ? ' ✨' : ''}</div>
             <div class="lobby-card-desc">${m.desc}</div>
           </div>`;
+        const favBtn = card.querySelector('.lobby-fav-btn');
+        favBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const added = FCS.toggleFavoriteGame(gk);
+          FCS.audio.playSfx('select');
+          showToast(added ? `⭐ 已將「${m.short}」加入我的最愛` : `已取消收藏「${m.short}」`);
+          renderLobbyModal();
+        });
         card.addEventListener('click', () => switchGame(gk));
         grid.appendChild(card);
       });
@@ -2533,6 +2691,39 @@
     document.getElementById('btnLobbyProfiles').addEventListener('click', () => {
       document.getElementById('lobbyModal').classList.remove('open'); renderHubModal('profile'); document.getElementById('hubModal').classList.add('open');
     });
+    document.querySelectorAll('#lobbyTabsBar .lobby-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeLobbyTab = btn.dataset.lobbytab;
+        FCS.audio.playSfx('select');
+        renderLobbyModal();
+      });
+    });
+
+    FCS.launchSoloSeed = function (gk, variant, seed, isDaily = false) {
+      document.getElementById('lobbyModal').classList.remove('open');
+      FCS.soloCtrl.stopAutoComplete();
+      FCS.games[gk] = FCS.soloCtrl.createSoloState(gk, variant, seed, isDaily);
+      FCS.currentGame = gk;
+      trackGameVisited(gk);
+      document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.game === gk));
+      updateUI(); requestAnimationFrame(resizeCanvas);
+      showToast(isDaily ? `📅 每日挑戰開始！` : `📡 已載入同題種子 #${seed}！`);
+    };
+
+    const launchTodayDaily = (info) => FCS.launchSoloSeed(info.game, info.variant, info.seed, true);
+    document.getElementById('btnLobbyDaily').addEventListener('click', () => {
+      document.getElementById('lobbyModal').classList.remove('open');
+      FCS.soloCtrl.openDailyCalendarModal(launchTodayDaily);
+    });
+    document.getElementById('btnLobbyPlayDaily').addEventListener('click', () => launchTodayDaily(FCS.solo.getDailyChallengeInfo()));
+    document.getElementById('btnCloseDaily').addEventListener('click', () => document.getElementById('dailyModal').classList.add('hidden'));
+    document.getElementById('btnCloseSeedRace').addEventListener('click', () => document.getElementById('seedRaceModal').classList.add('hidden'));
+    document.getElementById('btnTopP2P').addEventListener('click', (e) => {
+      if (FCS.SOLO_GAMES && FCS.SOLO_GAMES.includes(FCS.currentGame)) {
+        e.stopImmediatePropagation();
+        FCS.soloCtrl.openSeedRaceModal(FCS.currentGame, getActiveState());
+      }
+    }, true);
 
     // Go size & Pass
     document.querySelectorAll('[data-gosize]').forEach(btn => btn.addEventListener('click', () => {
@@ -2591,6 +2782,14 @@
     // Top bar actions
     document.getElementById('btnHint').addEventListener('click', () => {
       const st = getActiveState(), gk = FCS.currentGame;
+      if (FCS.SOLO_GAMES && FCS.SOLO_GAMES.includes(gk)) {
+        FCS.audio.unlock(); FCS.audio.playSfx('select');
+        const h = FCS.soloCtrl.hintSolo(gk, st);
+        if (!h) { showToast('目前暫無建議步法'); return; }
+        FCS.hintMove = Object.assign({ game: gk, ts: performance.now() }, h);
+        showToast(h.reason);
+        return;
+      }
       if (!st || st.gameOver || FCS.replay.active || activeAnim || dropAnim || slAnim || ludoDiceAnim || FCS.aiThinking || isAITurn(st)) return;
       if (gk === 'lostcities' && st.handHidden) return;
       FCS.audio.unlock(); FCS.audio.playSfx('select');
@@ -2782,9 +2981,15 @@
       scheduleAI: scheduleAIIfNeeded,
       triggerWin
     });
-    updateUI();
-    maybeShowOnboardingTip(FCS.currentGame);
-    scheduleAIIfNeeded();
+    // Check URL #seed= for Same-Seed QR Code Solo Challenge
+    const urlSeed = FCS.soloCtrl && FCS.soloCtrl.parseSeedFromUrl();
+    if (urlSeed && FCS.SOLO_GAMES.includes(urlSeed.game)) {
+      FCS.launchSoloSeed(urlSeed.game, urlSeed.variant, urlSeed.seed, false);
+    } else {
+      updateUI();
+      maybeShowOnboardingTip(FCS.currentGame);
+      scheduleAIIfNeeded();
+    }
     resizeCanvas();
     requestAnimationFrame(resizeCanvas);
     if (timerIntervalId) clearInterval(timerIntervalId);

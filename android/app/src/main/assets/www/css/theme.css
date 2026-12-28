@@ -1149,3 +1149,95 @@ body[data-theme="dark-eye"] .seat-toggle.is-ai { color: #c4b5fd; }
   background: rgba(15, 23, 42, 0.86); color: #fff;
   -webkit-user-select: text; user-select: text;
 }
+
+/* ==================== v4.1.0 SOLO CLASSICS, 3 LOBBY TABS, FAVORITES & DAILY CHALLENGE ==================== */
+.lobby-tabs {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+  margin: 10px 0 8px; padding: 4px; border-radius: 13px;
+  background: rgba(0, 0, 0, 0.14); border: 1px solid var(--modal-border);
+}
+.lobby-tab {
+  border: 1.5px solid transparent; border-radius: 10px; padding: 8px 4px;
+  background: transparent; color: var(--modal-sub);
+  font-family: inherit; font-size: 12.5px; font-weight: 900; cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+.lobby-tab.active {
+  background: linear-gradient(135deg, #d97706, #b45309);
+  color: #fffbeb; border-color: rgba(254, 240, 138, 0.65);
+  box-shadow: 0 3px 10px rgba(180, 83, 9, 0.35);
+}
+.lobby-fav-btn {
+  position: absolute; bottom: 6px; right: 6px; z-index: 3;
+  width: 26px; height: 26px; border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  background: rgba(15, 23, 42, 0.72); color: #cbd5e1;
+  font-size: 13px; line-height: 1; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: transform 0.14s ease, background 0.16s ease;
+}
+.lobby-fav-btn:hover { transform: scale(1.14); }
+.lobby-fav-btn.is-fav { background: rgba(217, 119, 6, 0.92); color: #fef08a; border-color: #fde047; }
+.lobby-recent-chip.fav-chip { border-color: rgba(245, 158, 11, 0.7); background: var(--accent-gold-soft); }
+
+.daily-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 9px 12px; margin-bottom: 8px; border-radius: 13px;
+  background: linear-gradient(135deg, rgba(217, 119, 6, 0.2), rgba(14, 116, 144, 0.22));
+  border: 1.5px solid rgba(245, 158, 11, 0.55);
+}
+.daily-banner-info { min-width: 0; }
+.daily-banner-title { font-size: 13px; font-weight: 900; color: var(--modal-text); }
+.daily-banner-sub { font-size: 10.5px; color: var(--modal-sub); margin-top: 2px; }
+
+.daily-cal-grid {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px;
+}
+.daily-cal-day {
+  aspect-ratio: 1 / 1; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 900;
+  background: var(--modal-card); border: 1px solid var(--modal-border); color: var(--modal-sub);
+}
+.daily-cal-day.today { border-color: #f59e0b; box-shadow: 0 0 0 1.5px rgba(245, 158, 11, 0.45); color: var(--modal-text); }
+.daily-cal-day.done { background: rgba(217, 119, 6, 0.26); border-color: #f59e0b; font-size: 13px; }
+
+/* Solo Sub-Toolbar */
+.go-subbar.solo-subbar {
+  flex-direction: column; align-items: center; gap: 5px; width: 100%; max-width: 640px;
+}
+.solo-sub-row {
+  display: flex; align-items: center; justify-content: center; gap: 5px; flex-wrap: wrap; width: 100%;
+}
+.solo-sub-btn {
+  border: 1.5px solid rgba(254, 243, 199, 0.35);
+  background: rgba(15, 23, 42, 0.8); color: #fef3c7;
+  border-radius: 999px; padding: 5px 10px;
+  font-family: inherit; font-size: 11.5px; font-weight: 900; cursor: pointer;
+  transition: transform 0.12s ease, background 0.14s ease;
+}
+.solo-sub-btn:active { transform: scale(0.95); }
+.solo-sub-btn.active { background: #d97706; border-color: #fde047; color: #ffffff; }
+.solo-sub-btn.accent { background: #0284c7; border-color: #7dd3fc; color: #ffffff; }
+.solo-sub-btn.accent.active { background: #dc2626; border-color: #fde047; }
+.solo-sub-btn.dir-btn { padding: 5px 11px; font-size: 13px; }
+.solo-sub-select {
+  border: 1.5px solid rgba(253, 224, 71, 0.55); border-radius: 999px;
+  padding: 5px 10px; background: rgba(15, 23, 42, 0.9); color: #fef08a;
+  font-family: inherit; font-size: 11.5px; font-weight: 900; cursor: pointer;
+}
+.solo-numpad {
+  display: flex; align-items: center; justify-content: center; gap: 4px; flex-wrap: wrap; width: 100%;
+}
+.solo-sub-btn.num-btn {
+  min-width: 31px; padding: 6px 8px; border-radius: 9px; font-size: 13.5px;
+  background: rgba(30, 41, 59, 0.92); border-color: rgba(148, 163, 184, 0.45);
+}
+.modal-backdrop.hidden { display: none !important; }
+.modal-backdrop:not(.hidden)#seedRaceModal,
+.modal-backdrop:not(.hidden)#dailyModal { display: flex; }
+@media (max-width: 380px) {
+  .lobby-tab { font-size: 11.5px; padding: 7px 2px; }
+  .solo-sub-btn.num-btn { min-width: 28px; padding: 5px 6px; font-size: 12.5px; }
+}

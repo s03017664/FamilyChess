@@ -1,4 +1,4 @@
-name: Build APK, Portable HTML & Deploy GitHub Pages (v4.0.0)
+name: Build APK, Portable HTML & Deploy GitHub Pages (v4.1.0)
 
 on:
   push:
@@ -32,13 +32,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Build Portable Single-File HTML (v4.0.0)
+      - name: Build Portable Single-File HTML (v4.1.0)
         run: python3 scripts/build_portable_html.py
       - name: Upload Portable HTML Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FamilyChess-Portable-v4.0.0-html
-          path: dist/FamilyChess-Portable-v4.0.0.html
+          name: FamilyChess-Portable-v4.1.0-html
+          path: dist/FamilyChess-Portable-v4.1.0.html
 
       - uses: actions/setup-java@v4
         with:
@@ -56,7 +56,7 @@ jobs:
             echo "$KEYSTORE_BASE64" | base64 --decode > android/release.jks
             echo "KEYSTORE_PATH=$(pwd)/android/release.jks" >> $GITHUB_ENV
           fi
-      - name: Build FamilyChess-v4.0.0.apk
+      - name: Build FamilyChess-v4.1.0.apk
         working-directory: android
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -66,19 +66,19 @@ jobs:
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FamilyChess-v4.0.0-apk
+          name: FamilyChess-v4.1.0-apk
           path: android/app/build/outputs/apk/release/*.apk
 
-      - name: Publish GitHub Release v4.0.0 (APK + Portable HTML)
+      - name: Publish GitHub Release v4.1.0 (APK + Portable HTML)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           APK_FILE=$(ls android/app/build/outputs/apk/release/*.apk | head -n 1)
-          HTML_FILE="dist/FamilyChess-Portable-v4.0.0.html"
-          if gh release view v4.0.0 >/dev/null 2>&1; then
-            gh release upload v4.0.0 "$APK_FILE" "$HTML_FILE" --clobber
+          HTML_FILE="dist/FamilyChess-Portable-v4.1.0.html"
+          if gh release view v4.1.0 >/dev/null 2>&1; then
+            gh release upload v4.1.0 "$APK_FILE" "$HTML_FILE" --clobber
           else
-            gh release create v4.0.0 "$APK_FILE" "$HTML_FILE" \
-              --title "親子棋館 v4.0.0 — 主機級 2.5D 桌遊視覺大翻新版" \
-              --notes "v4.0.0 主機級視覺大翻新亮點：1) 飛行棋 100% 經典香港實體底紙復刻＋立體螺旋槳戰機；2) 奇幻蛇梯大冒險 Switch 繪本冒險島地圖＋3D 木梯手繪卡通蛇與立體小棋偶；3) 失落的城市博物館探險桌＋燙金浮雕牌框與立體牌疊；4) 其餘 19 款棋局全面升級實木／大理石／翡翠絨布／深海雷達／戰地沙盤 2.5D 材質貼圖；5) 遊戲大廳 22 款棋全面升級 Switch/PS5 遊戲盒插畫封面，100% 離線輕量 WebP 資源！可直接覆蓋舊版 APK 安裝保留存檔。"
+            gh release create v4.1.0 "$APK_FILE" "$HTML_FILE" \
+              --title "親子棋館 v4.1.0 — 二十七合一單人經典精選＋每日挑戰＋同題 QR 競速版" \
+              --notes "v4.1.0 升級亮點：1) 全新「🎯 單人經典精選」5 大耐玩神作（經典踩地雷 7×7 至 16×30、紙牌接龍 Klondike 翻1/翻3張＋一鍵自動收牌、經典數獨 4×4/6×6/9×9 保證唯一解＋鉛筆筆記、2048 寶石方塊 4×4/5×5＋3次救命撤銷、3×3/4×4 滑塊拼圖＋10關三國華容道含橫刀立馬）；2) 遊戲大廳重整為 3 大分頁（單人精選／雙人對決／多人派對）＋ ⭐ 我的最愛收藏＋ 📅 每日挑戰打卡月曆；3) 5 款單人遊戲均支援「📡 同題 QR Code 種子競速」，掃碼即開完全相同題目鬥快！可直接覆蓋舊版 APK 安裝保留存檔。"
           fi

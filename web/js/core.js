@@ -16,7 +16,10 @@
   const PREFS_STORAGE_KEY = 'family_chess_suite_prefs_v3';
   const PARTY_SCORE_KEY = 'family_chess_suite_party_v31';
 
+  const SOLO_GAMES = ['solomine', 'solitaire', 'sudoku', 'game2048', 'klotski'];
+
   const ALL_GAME_KEYS = [
+    'solomine', 'solitaire', 'sudoku', 'game2048', 'klotski',
     'jungle', 'xiangqi', 'banqi', 'chess', 'go', 'othello', 'gomoku',
     'connect4', 'lostcities', 'dotsboxes', 'checkers',
     'chinesecheckers', 'gobblet', 'snakesladders', 'ludo',
@@ -24,8 +27,8 @@
     'uno', 'quickdraw', 'minesweeper'
   ];
 
-  // v3.3.0: ALL 22 games support one-tap QR Code P2P online play!
-  const P2P_GAMES = ALL_GAME_KEYS.slice();
+  // v4.1.0: All 22 multiplayer/duel games support QR P2P; 5 solo games support Same-Seed QR Race!
+  const P2P_GAMES = ALL_GAME_KEYS.filter(k => !SOLO_GAMES.includes(k));
   const MULTI_DEVICE_GAMES = ['chinesecheckers', 'dotsboxes', 'snakesladders', 'ludo', 'uno', 'quickdraw'];
   const FLIP_PERSPECTIVE_GAMES = ['jungle', 'xiangqi', 'banqi', 'chess', 'checkers'];
 
@@ -41,7 +44,12 @@
   const MULTIPLAYER_GAMES = Object.keys(MULTIPLAYER_LIMITS);
 
   const GAME_META = {
-    uno:             { icon: '🃏', short: '彩虹接龍', label: '🃏 彩虹接龍牌', players: '📡 2–5人聯機/AI', cat: 'p2p', desc: '簡易 UNO 親子版 · +2/跳過/反轉/萬能變色', isNew: true, p2p: true },
+    solomine:        { icon: '💣', short: '經典踩地雷', label: '💣 經典踩地雷',   players: '🎯 單人/同題QR', cat: 'solo', desc: '7×7至16×30四難度 · 首擊必安全＋長按插旗＋邏輯提示', isNew: true, solo: true },
+    solitaire:       { icon: '🃏', short: '紙牌接龍',   label: '🃏 經典紙牌接龍', players: '🎯 單人/同題QR', cat: 'solo', desc: '翻1張/翻3張 · 點擊自動飛牌＋一鍵收牌彈跳慶祝', isNew: true, solo: true },
+    sudoku:          { icon: '🔢', short: '經典數獨',   label: '🔢 經典數獨',     players: '🎯 單人/同題QR', cat: 'solo', desc: '4×4/6×6/9×9保證唯一解 · 鉛筆筆記＋衝突紅框提示', isNew: true, solo: true },
+    game2048:        { icon: '🧊', short: '2048 寶石',  label: '🧊 2048 寶石方塊', players: '🎯 單人/同題QR', cat: 'solo', desc: '4×4與5×5立體寶石滑動合併 · 每局3次救命撤銷', isNew: true, solo: true },
+    klotski:         { icon: '🧩', short: '華容道拼圖', label: '🧩 滑塊／華容道', players: '🎯 單人/同題QR', cat: 'solo', desc: '3×3/4×4數字滑塊 ＋ 10關三國華容道（含橫刀立馬）', isNew: true, solo: true },
+    uno:             { icon: '🃏', short: '彩虹接龍', label: '🃏 彩虹接龍牌', players: '📡 2–5人聯機/AI', cat: 'party', desc: '簡易 UNO 親子版 · +2/跳過/反轉/萬能變色', p2p: true },
     quickdraw:       { icon: '🎨', short: '你畫我估', label: '🎨 你畫我估',   players: '📡 2–5人多機',   cat: 'p2p', desc: '125+ 港式離線詞庫 · 實時畫筆同步＋4選1搶答', isNew: true, p2p: true },
     minesweeper:     { icon: '💣', short: '掃雷對決', label: '💣 掃雷大對決', players: '📡 雙機 / AI',   cat: 'p2p', desc: '9×9 藏寶雷區 · 輪流掘地得分與插旗排雷', isNew: true, p2p: true },
     battleship:      { icon: '🚢', short: '海戰棋',   label: '🚢 經典海戰棋', players: '📡 雙機 / AI',   cat: 'p2p', desc: '雙雷達海域秘密佈艦 · 開砲擊沉軍艦', p2p: true },
@@ -65,7 +73,34 @@
     checkers:        { icon: '👑', short: '西洋跳棋', label: '👑 西洋跳棋',   players: '📡 2人/AI',      cat: 'classic', desc: '強制跳食連跳 · 底線加冕王棋', p2p: true }
   };
 
+  const LOBBY_TABS = [
+    {
+      key: 'solo',
+      tabLabel: '🎯 單人精選',
+      sections: [
+        { title: '🎯 單人經典精選（離線紀錄 · 同題 QR 競速 · 每日挑戰）', keys: ['solomine', 'solitaire', 'sudoku', 'game2048', 'klotski'] },
+        { title: '🤖 熱門單人挑戰電腦 AI 推薦', keys: ['xiangqi', 'chess', 'go', 'lostcities', 'battleship'] }
+      ]
+    },
+    {
+      key: 'duel',
+      tabLabel: '⚔️ 雙人對決',
+      sections: [
+        { title: '⚔️ 經典雙人棋藝（同機面對面 ／ AI ／ QR 雙機正向視角）', keys: ['xiangqi', 'chess', 'go', 'gomoku', 'othello', 'jungle', 'checkers', 'banqi', 'connect4'] },
+        { title: '🕵️ 雙機暗棋與策略對決（掃 QR Code 各自睇牌）', keys: ['lostcities', 'battleship', 'guesswho', 'junqi', 'mastermind', 'minesweeper'] }
+      ]
+    },
+    {
+      key: 'party',
+      tabLabel: '👨‍👩‍👧‍👦 多人派對',
+      sections: [
+        { title: '👨‍👩‍👧‍👦 多人親子派對（2–6人 · QR 多機互通 ＋ AI 補位）', keys: ['ludo', 'snakesladders', 'chinesecheckers', 'gobblet', 'dotsboxes', 'uno', 'quickdraw'] }
+      ]
+    }
+  ];
+
   const LOBBY_CATEGORIES = [
+    { key: 'solo',    title: '🎯 單人經典精選（同題 QR 競速 · 每日挑戰）', keys: ['solomine', 'solitaire', 'sudoku', 'game2048', 'klotski'] },
     { key: 'p2p',     title: '📡 多機互動與隱藏資訊專區（掃 QR Code 即玩 · 2–5人）', keys: ['uno', 'quickdraw', 'minesweeper', 'battleship', 'guesswho', 'junqi', 'mastermind', 'lostcities'] },
     { key: 'party',   title: '👨‍👩‍👧‍👦 多人親子派對（2–6人 · 支援 QR 多機＋AI補位）',    keys: ['chinesecheckers', 'dotsboxes', 'snakesladders', 'ludo', 'gobblet'] },
     { key: 'classic', title: '⚔️ 經典雙人對決（同機面對面 ／ AI ／ QR雙機正向視角）', keys: ['jungle', 'xiangqi', 'banqi', 'chess', 'go', 'othello', 'gomoku', 'connect4', 'checkers'] }
@@ -105,10 +140,21 @@
     { id: 'ludo_ace',          icon: '✈️', name: '王牌機師',     desc: '迷你親子飛行棋率先雙機返航奪冠' },
     { id: 'three_player',      icon: '👨‍👩‍👦', name: '親子同樂',     desc: '完成一局 3–6 人多人派對對戰' },
     { id: 'all_rounder',       icon: '🌟', name: '棋藝全才',     desc: '體驗過至少 5 款不同棋類' },
-    { id: 'saver',             icon: '💾', name: '棋譜收藏家',   desc: '使用存檔功能保存一局棋局' }
+    { id: 'saver',             icon: '💾', name: '棋譜收藏家',   desc: '使用存檔功能保存一局棋局' },
+    { id: 'daily_champ',       icon: '📅', name: '每日打卡達人', desc: '完成一次「每日挑戰」離線固定種子關卡' },
+    { id: 'solo_mine_ace',     icon: '💣', name: '排雷神手',     desc: '經典踩地雷成功清場通關' },
+    { id: 'solo_solitaire_ace',icon: '🃏', name: '接龍大師',     desc: '經典紙牌接龍收齊 52 張撲克牌' },
+    { id: 'solo_sudoku_ace',   icon: '🔢', name: '數獨神算',     desc: '成功破解一局經典數獨' },
+    { id: 'solo_2048_ace',     icon: '🧊', name: '2048 寶石王',  desc: '2048 寶石方塊成功合成 2048 方塊' },
+    { id: 'solo_klotski_ace',  icon: '🧩', name: '華容道智聖',   desc: '完成滑塊拼圖或助曹操逃出華容道' }
   ];
 
   const GAME_TIPS = {
+    solomine:        '點擊安全格掘開，可按下方切換「⛏️ 掘開／🚩 插旗」或長按直接插旗！點已翻開嘅數字可一鍵展開周圍，點頂部「📡 聯機」可出同題 QR Code 比拼！',
+    solitaire:       '點一下翻開嘅牌就會自動飛去最佳位置！全部翻開後可按「✨ 一鍵自動收牌」睇經典紙牌彈跳慶祝動畫！',
+    sudoku:          '點擊空格再點下方數字填入，支援「✏️ 鉛筆筆記」紀錄候選數、即時衝突紅框提醒與 💡 邏輯講解提示！',
+    game2048:        '喺棋盤上下左右滑動（或用下方方向掣／鍵盤方向鍵）合併相同寶石，每局有 3 次「↩️ 救命撤銷」！',
+    klotski:         '下方可切換 3×3／4×4 數字滑塊拼圖，或挑戰 10 關經典三國華容道（幫「曹操」從下方出口逃脫），點擊或拖曳木塊即可滑動！',
     uno:             '打出同色或同數字／功能牌（+2、跳過、反轉、🌈變色），冇牌可出按中央牌庫抽 1 張！剩 1 張牌自動高呼 UNO！支援 2–5 人多機或對電腦 AI！',
     quickdraw:       '內置 125+ 港式生活詞庫！畫家喺畫布作畫，其他玩家點 4 選 1 快捷掣或輸入答案搶答！支援 2–5 部手機掃 QR Code 即時同步筆畫！',
     minesweeper:     '輪流點擊藏寶雷區揭格：安全格加分並顯示周圍地雷數，可切換 🚩 插旗標記，踩中地雷會爆炸扣分兼換人！',
@@ -200,8 +246,18 @@
     tipsDismissed: {},
     tipsGlobalOff: false,
     visitedGames: ['jungle'],
-    recentGames: ['uno', 'quickdraw', 'minesweeper', 'battleship', 'xiangqi']
+    favoriteGames: ['ludo', 'snakesladders', 'solomine', 'solitaire'],
+    recentGames: ['solomine', 'solitaire', 'sudoku', 'ludo', 'snakesladders']
   }, loadJSON(PREFS_STORAGE_KEY, {}));
+
+  function toggleFavoriteGame(gk) {
+    if (!Array.isArray(prefs.favoriteGames)) prefs.favoriteGames = [];
+    const idx = prefs.favoriteGames.indexOf(gk);
+    if (idx >= 0) prefs.favoriteGames.splice(idx, 1);
+    else prefs.favoriteGames.unshift(gk);
+    savePrefs();
+    return idx < 0;
+  }
 
   let unlockedBadges = loadJSON(BADGES_STORAGE_KEY, {});
   let partyBoard = Object.assign({ enabled: true, scores: {}, history: [] }, loadJSON(PARTY_SCORE_KEY, {}));
@@ -311,7 +367,13 @@
     cover_othello:         'assets/cover_othello.webp',
     cover_gomoku:          'assets/cover_gomoku.webp',
     cover_connect4:        'assets/cover_connect4.webp',
-    cover_checkers:        'assets/cover_checkers.webp'
+    cover_checkers:        'assets/cover_checkers.webp',
+    // v4.1.0 5 Solo Classic Box-Art Covers
+    cover_solomine:        'assets/cover_solomine.webp',
+    cover_solitaire:       'assets/cover_solitaire.webp',
+    cover_sudoku:          'assets/cover_sudoku.webp',
+    cover_game2048:        'assets/cover_game2048.webp',
+    cover_klotski:         'assets/cover_klotski.webp'
   }, window.__FCS_INLINE_ASSETS__ || {});
 
   const loadedImages = {};
@@ -433,6 +495,7 @@
   }
 
   FCS.FONT_STACK = FONT_STACK;
+  FCS.SOLO_GAMES = SOLO_GAMES;
   FCS.ALL_GAME_KEYS = ALL_GAME_KEYS;
   FCS.P2P_GAMES = P2P_GAMES;
   FCS.MULTI_DEVICE_GAMES = MULTI_DEVICE_GAMES;
@@ -440,7 +503,9 @@
   FCS.MULTIPLAYER_LIMITS = MULTIPLAYER_LIMITS;
   FCS.MULTIPLAYER_GAMES = MULTIPLAYER_GAMES;
   FCS.GAME_META = GAME_META;
+  FCS.LOBBY_TABS = LOBBY_TABS;
   FCS.LOBBY_CATEGORIES = LOBBY_CATEGORIES;
+  FCS.toggleFavoriteGame = toggleFavoriteGame;
   FCS.AI_LEVELS = AI_LEVELS;
   FCS.AVATARS = AVATARS;
   FCS.BADGE_DEFS = BADGE_DEFS;
